@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RNN 时间步展开可视化 · 情感分类</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<style>
+  :root {
+    --bg: oklch(0.155 0.022 268);
+    --card: oklch(0.205 0.026 268 / 0.72);
+    --card-2: oklch(0.235 0.03 268 / 0.8);
+    --line: oklch(0.315 0.03 268);
+    --text: oklch(0.93 0.012 262);
+    --dim: oklch(0.715 0.022 262);
+    --dimmer: oklch(0.565 0.022 262);
+    --accent: oklch(0.79 0.145 196);
+    --accent-2: oklch(0.68 0.17 288);
+    --pos: oklch(0.79 0.165 155);
+    --neg: oklch(0.71 0.175 22);
+    --warn: oklch(0.82 0.145 85);
+    --r-lg: 16px;
+    --r-md: 12px;
+    --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { color-scheme: dark; scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-sans);
+    color: var(--text);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1100px 520px at 85% -8%, oklch(0.3 0.08 288 / 0.32), transparent 62%),
+      radial-gradient(900px 460px at 6% 4%, oklch(0.3 0.07 196 / 0.22), transparent 58%);
+    background-attachment: fixed;
+    line-height: 1.65;
+    min-height: 100vh;
+    padding-bottom: 128px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .sub { font-size: 0.72em; vertical-align: -0.18em; }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
+
+  /* ---------- header ---------- */
+  .top {
+    display: flex; flex-wrap: wrap; gap: 18px;
+    align-items: flex-start; justify-content: space-between;
+    margin-bottom: 26px;
+  }
+  .brand-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
+    color: var(--accent); text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .brand-tag .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  h1 {
+    font-size: clamp(26px, 4.2vw, 40px);
+    font-weight: 800; line-height: 1.22; letter-spacing: -0.015em;
+    background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 85%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin-bottom: 12px;
+  }
+  .sentence {
+    font-size: clamp(17px, 2.4vw, 22px); font-weight: 600;
+    color: var(--text);
+  }
+  .sentence .q { color: var(--dimmer); font-weight: 500; margin-right: 8px; }
+  .sentence em { font-style: normal; color: var(--accent); }
+
+  .verdict-card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r-lg); padding: 18px 22px;
+    min-width: 218px; text-align: center;
+    backdrop-filter: blur(10px);
+  }
+  .verdict-card .lbl { font-size: 12px; letter-spacing: 0.12em; color: var(--dimmer); text-transform: uppercase; margin-bottom: 10px; }
+
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 20px; border-radius: 999px; font-weight: 700;
+    font-size: 15px; line-height: 1.3;
+  }
+  .badge.sm { padding: 4px 12px; font-size: 12px; }
+  .badge.lg { padding: 11px 30px; font-size: 21px; }
+  .badge.pos {
+    color: var(--pos);
+    background: oklch(0.79 0.165 155 / 0.13);
+    border: 1px solid oklch(0.79 0.165 155 / 0.42);
+  }
+  .badge.neg {
+    color: var(--neg);
+    background: oklch(0.71 0.175 22 / 0.13);
+    border: 1px solid oklch(0.71 0.175 22 / 0.42);
+  }
+  .badge.wait {
+    color: var(--dim); background: oklch(0.5 0.02 268 / 0.18);
+    border: 1px solid var(--line); font-weight: 500;
+  }
+
+  /* ---------- generic card / section ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r-lg); padding: 20px 22px;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  section { margin-bottom: 22px; }
+  .sec-head {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .sec-head h2 {
+    font-size: 17px; font-weight: 700; letter-spacing: 0.01em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sec-head h2::before {
+    content: ""; width: 4px; height: 18px; border-radius: 4px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  }
+  .sec-head .hint { font-size: 12.5px; color: var(--dimmer); }
+
+  /* ---------- model params ---------- */
+  .param-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(238px, 1fr));
+  }
+  .p-title {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+    margin-bottom: 12px; display: flex; align-items: baseline; gap: 8px;
+  }
+  .p-title .dim-tag {
+    font-size: 11px; font-weight: 500; color: var(--dimmer);
+    letter-spacing: 0.02em;
+  }
+
+  .emb-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 5px 2px;
+  }
+  .emb-row + .emb-row { border-top: 1px dashed oklch(0.4 0.03 268 / 0.5); }
+  .emb-token {
+    flex: 0 0 58px; text-align: center;
+    font-weight: 700; font-size: 13px;
+    background: oklch(0.79 0.145 196 / 0.12);
+    color: var(--accent);
+    border: 1px solid oklch(0.79 0.145 196 / 0.3);
+    border-radius: 8px; padding: 2px 6px;
+  }
+  .emb-token.tk-punc {
+    background: oklch(0.82 0.145 85 / 0.1); color: var(--warn);
+    border-color: oklch(0.82 0.145 85 / 0.3);
+  }
+
+  .mat-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .mat-name { font-size: 13px; color: var(--dim); font-weight: 600; }
+  .matrix {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 5px; width: min(100%, 218px); padding: 8px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: oklch(0.17 0.02 268 / 0.55);
+  }
+  .matrix.wide { width: min(100%, 260px); }
+  .mcell {
+    text-align: center; padding: 6px 4px; border-radius: 7px;
+    font-family: var(--font-mono); font-size: 13.5px; font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.3s ease;
+  }
+
+  .v-pos { color: var(--pos); }
+  .v-neg { color: var(--neg); }
+  .v-zero { color: var(--dimmer); }
+
+  .note {
+    margin-top: 14px; padding: 12px 15px;
+    background: oklch(0.79 0.145 196 / 0.07);
+    border: 1px solid oklch(0.79 0.145 196 / 0.18);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    font-size: 13px; color: var(--dim);
+  }
+  .note b { color: var(--text); font-weight: 600; }
+  .note .mono { font-size: 12.5px; color: var(--accent); }
+
+  /* ---------- timeline ---------- */
+  .timeline {
+    display: flex; align-items: stretch;
+    overflow-x: auto; padding: 10px 4px 18px;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.4 0.04 268) transparent;
+  }
+  .tl-node {
+    flex: 0 0 auto; min-width: 122px;
+    background: oklch(0.19 0.024 268 / 0.85);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 11px 12px;
+    display: flex; flex-direction: column; gap: 5px;
+    transition: all 0.25s ease;
+  }
+  .tl-node.clickable { cursor: pointer; }
+  .tl-node.clickable:hover {
+    transform: translateY(-3px);
+    border-color: oklch(0.79 0.145 196 / 0.55);
+    box-shadow: 0 10px 26px oklch(0.1 0.02 268 / 0.55);
+  }
+  .tl-node.on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px oklch(0.79 0.145 196 / 0.18), 0 12px 30px oklch(0.1 0.02 268 / 0.5);
+    background: oklch(0.24 0.035 225 / 0.9);
+  }
+  .tl-node.future { opacity: 0.42; }
+  .tl-tag {
+    font-size: 10.5px; letter-spacing: 0.1em; font-weight: 600;
+    color: var(--dimmer); text-transform: uppercase;
+  }
+  .tl-token { font-size: 16px; font-weight: 800; letter-spacing: 0.01em; }
+  .tl-note { font-size: 11px; color: var(--dimmer); }
+  .vec-line { font-size: 11.5px; letter-spacing: -0.01em; white-space: nowrap; }
+  .vec-label { color: var(--dim); }
+
+  .flow {
+    flex: 0 0 auto;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 0 4px; gap: 3px;
+  }
+  .flow-label { font-size: 10px; color: var(--dimmer); }
+  .arr {
+    width: 34px; height: 2px; border-radius: 2px;
+    background: oklch(0.45 0.03 268);
+    position: relative;
+    transition: background 0.25s ease;
+  }
+  .arr::after {
+    content: ""; position: absolute; right: -1px; top: -4px;
+    border-left: 8px solid oklch(0.45 0.03 268);
+    border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+    transition: border-color 0.25s ease;
+  }
+  .flow.hot .arr { background: var(--accent); box-shadow: 0 0 10px oklch(0.79 0.145 196 / 0.8); }
+  .flow.hot .arr::after { border-left-color: var(--accent); }
+  .flow.hot .flow-label { color: var(--accent); font-weight: 600; }
+
+  /* ---------- chain of stages ---------- */
+  .chain { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .stage {
+    flex: 1 1 178px;
+    background: oklch(0.2 0.026 268 / 0.9);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 7px;
+    transition: all 0.25s ease;
+  }
+  .stage:hover {
+    border-color: oklch(0.79 0.145 196 / 0.45);
+    transform: translateY(-2px);
+  }
+  .stage-tag {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    color: var(--accent); text-transform: uppercase;
+  }
+  .stage-f { font-size: 12.5px; color: var(--dim); }
+  .stage-arrow {
+    align-self: center; color: var(--dimmer); font-size: 20px;
+    flex: 0 0 auto; user-select: none;
+  }
+  .stage-score { font-size: 14px; font-weight: 600; }
+
+  .step-head {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .step-badge {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, oklch(0.79 0.145 196 / 0.16), oklch(0.68 0.17 288 / 0.16));
+    border: 1px solid oklch(0.79 0.145 196 / 0.35);
+    border-radius: 12px; padding: 8px 16px;
+  }
+  .step-badge .t { font-size: 20px; font-weight: 800; }
+  .step-badge .tk { font-size: 18px; font-weight: 800; color: var(--accent); }
+  .step-head .meta { font-size: 13px; color: var(--dimmer); }
+  .back-latest {
+    margin-left: auto;
+    font-size: 12px; color: var(--accent);
+    background: transparent; border: 1px solid oklch(0.79 0.145 196 / 0.35);
+    border-radius: 999px; padding: 5px 13px; cursor: pointer;
+    transition: all 0.18s ease; font-family: var(--font-sans);
+  }
+  .back-latest:hover { background: oklch(0.79 0.145 196 / 0.12); }
+
+  /* ---------- formula panel ---------- */
+  .fblock { padding: 4px 0 18px; }
+  .fblock + .fblock {
+    border-top: 1px dashed oklch(0.38 0.03 268 / 0.7);
+    padding-top: 18px;
+  }
+  .fblock h3 {
+    font-size: 13.5px; font-weight: 700; margin-bottom: 10px;
+    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  }
+  .fblock h3 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: oklch(0.16 0.02 268); font-size: 12px; font-weight: 800;
+    flex: 0 0 auto;
+  }
+  .fblock h3 .fml { color: var(--dim); font-weight: 500; font-family: var(--font-mono); font-size: 12.5px; }
+  .fblock .ctx { margin: 6px 0 12px; }
+
+  .frow {
+    background: oklch(0.17 0.02 268 / 0.6);
+    border: 1px solid oklch(0.3 0.028 268 / 0.8);
+    border-radius: 10px;
+    padding: 9px 13px; margin-bottom: 8px;
+    overflow-x: auto;
+  }
+  .fline {
+    font-family: var(--font-mono); font-size: 12.5px;
+    line-height: 1.85; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .fline.sym { color: var(--accent); font-weight: 600; }
+  .fline .res { color: var(--text); font-weight: 700; }
+  .fline .muted { color: var(--dimmer); }
+
+  .foot-note {
+    margin-top: 16px; padding: 12px 15px;
+    border: 1px dashed oklch(0.4 0.03 268 / 0.8);
+    border-radius: 10px;
+    font-size: 12px; color: var(--dimmer);
+  }
+
+  /* ---------- empty state ---------- */
+  .empty {
+    text-align: center; padding: 34px 20px;
+  }
+  .empty .big-f {
+    font-family: var(--font-mono); font-size: clamp(14px, 2.6vw, 18px);
+    color: var(--accent); margin: 14px 0 8px;
+  }
+  .empty p { color: var(--dim); font-size: 14px; }
+
+  /* ---------- controls ---------- */
+  .controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px; flex-wrap: wrap;
+    padding: 13px 20px calc(13px + env(safe-area-inset-bottom, 0px));
+    background: oklch(0.155 0.022 268 / 0.88);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 46px; padding: 11px 24px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: oklch(0.25 0.03 268);
+    color: var(--text); font-size: 15px; font-weight: 600;
+    font-family: var(--font-sans); cursor: pointer;
+    transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s;
+    user-select: none;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); background: oklch(0.29 0.035 268); }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, oklch(0.8 0.14 196), oklch(0.7 0.16 260));
+    border: none;
+    color: oklch(0.15 0.02 268);
+    box-shadow: 0 8px 22px oklch(0.7 0.14 210 / 0.3);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, oklch(0.85 0.13 196), oklch(0.75 0.15 260));
+    box-shadow: 0 12px 28px oklch(0.7 0.14 210 / 0.42);
+  }
+  .btn-ghost { background: transparent; }
+  .btn-ghost:hover:not(:disabled) { background: oklch(0.25 0.03 268 / 0.8); }
+  .btn .ico { font-size: 15px; line-height: 1; }
+
+  .prog-group {
+    display: flex; align-items: center; gap: 12px;
+    flex: 1 1 260px; max-width: 430px;
+  }
+  .prog-text {
+    font-family: var(--font-mono); font-size: 12.5px;
+    color: var(--dim); white-space: nowrap; font-weight: 600;
+  }
+  .progress {
+    flex: 1; height: 8px; border-radius: 999px;
+    background: oklch(0.3 0.03 268); overflow: hidden;
+    min-width: 90px;
+  }
+  .progress i {
+    display: block; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 0 10px oklch(0.79 0.145 196 / 0.6);
+  }
+  .kb {
+    flex-basis: 100%; text-align: center;
+    font-size: 11px; color: var(--dimmer); letter-spacing: 0.02em;
+  }
+  .kb b {
+    font-weight: 600; color: var(--dim);
+    background: oklch(0.3 0.03 268 / 0.7);
+    border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 7px; margin: 0 2px;
+    font-family: var(--font-mono); font-size: 10.5px;
+  }
+
+  /* ---------- animations ---------- */
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+  .anim { animation: riseIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .anim.d1 { animation-delay: 0.05s; }
+  .anim.d2 { animation-delay: 0.11s; }
+  .anim.d3 { animation-delay: 0.17s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    html { scroll-behavior: auto; }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 880px) {
+    .stage-arrow { display: none; }
+    .stage { flex-basis: 100%; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 20px 14px 32px; }
+    .card { padding: 16px 14px; }
+    .verdict-card { width: 100%; }
+    .btn { padding: 11px 16px; font-size: 14px; }
+    .prog-group { order: 3; flex-basis: 100%; max-width: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="wrap">
+
+    <!-- ═══════════ HEADER ═══════════ -->
+    <header class="top">
+      <div>
+        <div class="brand-tag"><span class="dot"></span>Recurrent Neural Network · Unrolled Over Time</div>
+        <h1>RNN 时间步展开可视化</h1>
+        <div class="sentence">
+          <span class="q">输入句子:</span>“<em>I love you, China!</em>”
+        </div>
+      </div>
+      <div class="verdict-card">
+        <div class="lbl">输出结果</div>
+        <div v-if="done" class="badge lg" :class="finalPred === '积极' ? 'pos' : 'neg'">
+          {{ finalPred === '积极' ? '😀' : '😐' }} {{ finalPred }}
+        </div>
+        <div v-else-if="maxStep > 0" class="badge" :class="steps[maxStep-1].pred === '积极' ? 'pos' : 'neg'">
+          当前: {{ steps[maxStep-1].pred }}
+        </div>
+        <div v-else class="badge wait">等待计算…</div>
+        <div class="tl-note mono" style="margin-top:9px" v-if="done">
+          最终得分 score = {{ fmt(finalScore) }}
+        </div>
+        <div class="tl-note mono" style="margin-top:9px" v-else>
+          积极 / 消极 · 二分类
+        </div>
+      </div>
+    </header>
+
+    <!-- ═══════════ 模型参数 ═══════════ -->
+    <section>
+      <div class="sec-head">
+        <h2>模型参数</h2>
+        <span class="hint">词向量维度 = 3,隐藏状态维度 = 3;参数均为 [-5, 5] 随机整数</span>
+      </div>
+      <div class="param-grid">
+        <div class="card">
+          <div class="p-title">词向量 x<span class="sub">t</span> <span class="dim-tag">3 维 · 随机整数</span></div>
+          <div class="emb-row" v-for="(tk, i) in tokens" :key="i">
+            <span class="emb-token" :class="{ 'tk-punc': isPunc(tk) }">{{ tk }}</span>
+            <vec-dsp :v="x[i]" :is-int="true"></vec-dsp>
+          </div>
+        </div>
+        <div class="card">
+          <div class="p-title">循环层权重 <span class="dim-tag">3×3 + 3×3 + 3×1</span></div>
+          <div style="display:flex; flex-direction:column; gap:14px">
+            <mat-dsp :m="Wxh" name="Wxh" :max="5"></mat-dsp>
+            <mat-dsp :m="Whh" name="Whh" :max="5"></mat-dsp>
+            <mat-dsp :m="[bh]" name="bh" :max="5"></mat-dsp>
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        <b>模型公式:</b>
+        <span class="mono">h<span class="sub">t</span> = tanh( Wxh·x<span class="sub">t</span> + Whh·h<span class="sub">t-1</span> + bh )</span>,
+        <span class="mono">h<span class="sub">0</span> = [0, 0, 0]</span>。
+        <b>分类规则:</b>情感得分 <span class="mono">score = h<span class="sub">t</span></span> 三个分量之和,
+        <span class="mono">score ≥ 0 →「积极」</span>,否则<span class="mono">→「消极」</span>(以最后一个时间步为最终预测)。
+        模型未训练,随机参数仅用于演示 RNN 计算流程与隐藏状态传递;所有计算结果保留 2 位小数。
+      </div>
+    </section>
+
+    <!-- ═══════════ 时间轴 / 隐藏状态传递 ═══════════ -->
+    <section>
+      <div class="sec-head">
+        <h2>隐藏状态传递</h2>
+        <span class="hint">h<span class="sub">t</span> 逐时间步向右传递;点击任意已计算节点可回顾该步完整链路</span>
+      </div>
+      <div class="card">
+        <div class="timeline">
+
+          <!-- 初始状态 h0 -->
+          <div class="tl-node clickable" :class="{ on: view === 0 }" @click="goto(0)">
+            <div class="tl-tag">初始状态</div>
+            <div class="vec-line mono"><span class="vec-label">h₀ = </span>[<template v-for="(e, j) in vec(h0, true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
+            <div class="tl-note">t = 0</div>
+          </div>
+
+          <!-- 每个时间步 -->
+          <template v-for="(tk, i) in tokens" :key="'t' + i">
+            <div class="flow" :class="{ hot: view === i + 1 }">
+              <div class="flow-label mono">h{{ subs[i] }}</div>
+              <div class="arr"></div>
+            </div>
+            <div class="tl-node" :class="{ on: view === i + 1, future: i >= maxStep, clickable: i < maxStep }"
+                 @click="goto(i + 1)">
+              <div class="tl-tag">t = {{ i + 1 }}</div>
+              <div class="tl-token">{{ tk }}</div>
+              <div class="vec-line mono"><span class="vec-label">x = </span>[<template v-for="(e, j) in vec(x[i], true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
+              <div class="vec-line mono">
+                <span class="vec-label">h{{ subs[i + 1] }} = </span>
+                <template v-if="i < maxStep">[<template v-for="(e, j) in vec(steps[i].h, false)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</template>
+                <template v-else>[ … ]</template>
+              </div>
+              <div v-if="i < maxStep" class="badge sm" :class="steps[i].pred === '积极' ? 'pos' : 'neg'">
+                {{ steps[i].pred }}
+              </div>
+            </div>
+          </template>
+
+          <!-- 输出 -->
+          <div class="flow" :class="{ hot: done }">
+            <div class="flow-label mono">h{{ subs[total] }}</div>
+            <div class="arr"></div>
+          </div>
+          <div class="tl-node" :class="{ on: done }">
+            <div class="tl-tag">输出</div>
+            <div v-if="done" class="badge" :class="finalPred === '积极' ? 'pos' : 'neg'">{{ finalPred }}</div>
+            <div v-else class="tl-note">等待计算…</div>
+            <div class="tl-note mono" v-if="done">score = {{ fmt(finalScore) }}</div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 当前时间步 · 计算链路 ═══════════ -->
+    <section>
+      <div class="sec-head">
+        <h2>时间步计算链路</h2>
+        <span class="hint">输入变换 → 状态传递 → 线性组合 → tanh 激活 → 输出</span>
+      </div>
+
+      <div v-if="cur" class="card" :key="'chain' + view">
+        <div class="step-head anim">
+          <div class="step-badge">
+            <span class="t mono">t = {{ cur.t }}</span>
+            <span class="tk">“{{ cur.token }}”</span>
+          </div>
+          <div class="meta">
+            {{ cur.t === total ? '最后一个时间步 — 输出即最终情感预测' : '已读取 ' + cur.t + ' / ' + total + ' 个词元' }}
+          </div>
+          <button v-if="view < maxStep" class="back-latest" @click="goto(maxStep)">回到最新进度 →</button>
+        </div>
+
+        <div class="chain anim d1">
+          <!-- ① 输入变换 -->
+          <div class="stage">
+            <div class="stage-tag">① 输入变换</div>
+            <div class="stage-f mono">u = Wxh · x<span class="sub">t</span></div>
+            <vec-dsp :v="cur.x" :is-int="true" label="x"></vec-dsp>
+            <vec-dsp :v="cur.u" label="u"></vec-dsp>
+          </div>
+          <div class="stage-arrow">→</div>
+          <!-- ② 状态传递 -->
+          <div class="stage">
+            <div class="stage-tag">② 状态传递</div>
+            <div class="stage-f mono">v = Whh · h<span class="sub">t-1</span></div>
+            <vec-dsp :v="cur.hPrev" label="h prev"></vec-dsp>
+            <vec-dsp :v="cur.v" label="v"></vec-dsp>
+          </div>
+          <div class="stage-arrow">→</div>
+          <!-- ③ 线性组合 -->
+          <div class="stage">
+            <div class="stage-tag">③ 线性组合</div>
+            <div class="stage-f mono">z = u + v + bh</div>
+            <vec-dsp :v="cur.z" label="z"></vec-dsp>
+          </div>
+          <div class="stage-arrow">→</div>
+          <!-- ④ tanh 激活 -->
+          <div class="stage">
+            <div class="stage-tag">④ tanh 激活</div>
+            <div class="stage-f mono">h<span class="sub">t</span> = tanh(z)</div>
+            <vec-dsp :v="cur.h" label="h"></vec-dsp>
+          </div>
+          <div class="stage-arrow">→</div>
+          <!-- ⑤ 输出 -->
+          <div class="stage">
+            <div class="stage-tag">⑤ 输出</div>
+            <div class="stage-f mono">score = Σ h<span class="sub">t</span></div>
+            <div class="stage-score mono">score = {{ fmt(cur.score) }}</div>
+            <div class="badge" :class="cur.pred === '积极' ? 'pos' : 'neg'">{{ cur.pred }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="card empty">
+        <div style="font-size:15px; font-weight:600">尚未开始计算</div>
+        <div class="big-f">h<span class="sub">t</span> = tanh( Wxh·x<span class="sub">t</span> + Whh·h<span class="sub">t-1</span> + bh )</div>
+        <p>点击下方「下一步」按时间步手动展开 RNN,或点击「自动播放」以 1.5 秒/步连续演示完整序列。</p>
+      </div>
+    </section>
+
+    <!-- ═══════════ 矩阵乘法详细展开 ═══════════ -->
+    <section>
+      <div class="sec-head">
+        <h2>矩阵乘法详细展开</h2>
+        <span class="hint" v-if="cur">时间步 t = {{ cur.t }} · “{{ cur.token }}” 的完整数值计算过程</span>
+        <span class="hint" v-else>开始计算后,此处将逐项展开每一步的矩阵乘法</span>
+      </div>
+
+      <div v-if="cur" class="card" :key="'detail' + view">
+
+        <!-- ① 输入变换 -->
+        <div class="fblock anim">
+          <h3><span class="num">①</span> 输入变换 <span class="fml">u = Wxh · x<span class="sub">t</span>(矩阵 × 向量)</span></h3>
+          <div class="ctx">
+            <vec-dsp :v="Wxh[0]" :is-int="true" label="Wxh[0]"></vec-dsp>
+            <vec-dsp :v="Wxh[1]" :is-int="true" label="Wxh[1]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Wxh[2]" :is-int="true" label="Wxh[2]" style="margin-left:18px"></vec-dsp>
+            <div style="margin-top:6px">
+              <vec-dsp :v="cur.x" :is-int="true" label="x"></vec-dsp>
+              <span class="tl-note" style="margin-left:10px">← 词元“{{ cur.token }}”的词向量</span>
+            </div>
+          </div>
+          <div class="frow" v-for="(row, r) in uRows" :key="'u' + r">
+            <div class="fline sym mono">{{ row.sym }}</div>
+            <div class="fline mono"><span class="muted">=</span> {{ row.l2 }}</div>
+            <div class="fline mono"><span class="muted">=</span> <template v-if="row.l3">{{ row.l3 }} <span class="muted">=</span> </template><b class="res">{{ row.res }}</b></div>
+          </div>
+        </div>
+
+        <!-- ② 状态传递 -->
+        <div class="fblock anim d1">
+          <h3><span class="num">②</span> 状态传递 <span class="fml">v = Whh · h<span class="sub">t-1</span>(上一时刻隐藏状态 {{ prevLabel }})</span></h3>
+          <div class="ctx">
+            <vec-dsp :v="Whh[0]" :is-int="true" label="Whh[0]"></vec-dsp>
+            <vec-dsp :v="Whh[1]" :is-int="true" label="Whh[1]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Whh[2]" :is-int="true" label="Whh[2]" style="margin-left:18px"></vec-dsp>
+            <div style="margin-top:6px">
+              <vec-dsp :v="cur.hPrev" :label="'h prev(' + prevLabel + ')'"></vec-dsp>
+            </div>
+          </div>
+          <div class="frow" v-for="(row, r) in vRows" :key="'v' + r">
+            <div class="fline sym mono">{{ row.sym }}</div>
+            <div class="fline mono"><span class="muted">=</span> {{ row.l2 }}</div>
+            <div class="fline mono"><span class="muted">=</span> <template v-if="row.l3">{{ row.l3 }} <span class="muted">=</span> </template><b class="res">{{ row.res }}</b></div>
+          </div>
+        </div>
+
+        <!-- ③ 线性组合 -->
+        <div class="fblock anim d2">
+          <h3><span class="num">③</span> 线性组合 <span class="fml">z = u + v + bh(逐元素相加)</span></h3>
+          <div class="frow" v-for="(row, r) in zRows" :key="'z' + r">
+            <div class="fline sym mono">{{ row.sym }}</div>
+            <div class="fline mono"><span class="muted">=</span> {{ row.l2 }}</div>
+            <div class="fline mono"><span class="muted">=</span> <template v-if="row.l3">{{ row.l3 }} <span class="muted">=</span> </template><b class="res">{{ row.res }}</b></div>
+          </div>
+        </div>
+
+        <!-- ④ tanh -->
+        <div class="fblock anim d2">
+          <h3><span class="num">④</span> tanh 激活 <span class="fml">h<span class="sub">t</span> = tanh(z) = (eᶻ − e⁻ᶻ) / (eᶻ + e⁻ᶻ),逐元素</span></h3>
+          <div class="frow" v-for="(row, r) in hRows" :key="'h' + r">
+            <div class="fline sym mono">{{ row.sym }}</div>
+            <div class="fline mono"><span class="muted">=</span> {{ row.l2 }}</div>
+            <div class="fline mono"><span class="muted">=</span> <template v-if="row.l3">{{ row.l3 }} <span class="muted">=</span> </template><b class="res">{{ row.res }}</b></div>
+          </div>
+        </div>
+
+        <!-- ⑤ 输出 -->
+        <div class="fblock anim d3">
+          <h3><span class="num">⑤</span> 输出 <span class="fml">score = h[0] + h[1] + h[2],score ≥ 0 →「积极」</span></h3>
+          <div class="frow" v-for="(row, r) in outRows" :key="'o' + r">
+            <div class="fline sym mono">{{ row.sym }}</div>
+            <div class="fline mono"><span class="muted">=</span> {{ row.l2 }}</div>
+            <div class="fline mono"><span class="muted">=</span> <template v-if="row.l3">{{ row.l3 }} <span class="muted">=</span> </template><b class="res">{{ row.res }}</b></div>
+          </div>
+          <div style="margin-top:10px">
+            本步预测:
+            <span class="badge" :class="cur.pred === '积极' ? 'pos' : 'neg'">{{ cur.pred }}</span>
+            <span class="tl-note" v-if="cur.t < total" style="margin-left:12px">—— 仅是读到“{{ cur.token }}”时的中间预测,继续计算将不断更新</span>
+            <span class="tl-note" v-else style="margin-left:12px">—— 最终情感预测</span>
+          </div>
+        </div>
+
+        <div class="foot-note">
+          注:计算均以全精度进行,展示数值四舍五入至 2 位小数,使用展示值手工复算可能存在 ±0.01 的舍入差异;
+          tanh 输出范围为 (−1, 1),当 |z| 较大时(如 |z| ≥ 3)输出显示为 ±1.00,即进入饱和区。
+        </div>
+      </div>
+
+      <div v-else class="card empty">
+        <div class="big-f">u = Wxh·x<span class="sub">t</span> &nbsp;→&nbsp; v = Whh·h<span class="sub">t-1</span> &nbsp;→&nbsp; z = u+v+bh &nbsp;→&nbsp; h<span class="sub">t</span> = tanh(z) &nbsp;→&nbsp; score = Σh<span class="sub">t</span></div>
+        <p>每一步的矩阵乘法、逐元素加法与 tanh 展开都会显示在这里。</p>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ═══════════ 控制栏 ═══════════ -->
+  <div class="controls">
+    <button class="btn btn-primary" @click="nextStep" :disabled="done" aria-label="下一步">
+      <span class="ico">⏭</span> 下一步
+    </button>
+    <button class="btn" @click="togglePlay" :class="{ 'btn-primary': playing }" aria-label="自动播放">
+      <span class="ico">{{ playing ? '⏸' : '▶' }}</span> {{ playing ? '暂停' : '自动播放' }}
+    </button>
+    <button class="btn btn-ghost" @click="reset" aria-label="重置">
+      <span class="ico">↺</span> 重置
+    </button>
+    <div class="prog-group">
+      <div class="prog-text">时间步 {{ maxStep }} / {{ total }}</div>
+      <div class="progress" role="progressbar" :aria-valuenow="maxStep" :aria-valuemax="total" aria-valuemin="0">
+        <i :style="{ width: progressPct + '%' }"></i>
+      </div>
+    </div>
+    <div class="kb">
+      快捷键:<b>→</b> 下一步 · <b>空格</b> 自动播放 / 暂停 · <b>R</b> 重置(重置仅回到 t=0,参数保持不变;刷新页面可重新随机生成参数)
+    </div>
+  </div>
+</div>
+
+<script>
+  /* =============== 共享工具 =============== */
+  function fmt2(v) {
+    var r = Math.round(v * 100) / 100;
+    return (Object.is(r, -0) ? 0 : r).toFixed(2);
+  }
+  function randInt() {
+    return Math.floor(Math.random() * 11) - 5; // [-5, 5] 随机整数
+  }
+
+  /* =============== Vue 应用 =============== */
+  const app = Vue.createApp({
+    data() {
+      return {
+        tokens: ['I', 'love', 'you', ',', 'China', '!'],
+        subs: ['₀', '₁', '₂', '₃', '₄', '₅', '₆'],
+        x: [],            // 每个词元的 3 维词向量
+        Wxh: [],          // 3×3
+        Whh: [],          // 3×3
+        bh: [],           // 3
+        h0: [0, 0, 0],
+        steps: [],        // 已计算的时间步结果
+        view: 0,          // 当前查看的时间步(0 = 初始状态)
+        playing: false,
+        timer: null
+      };
+    },
+
+    computed: {
+      total() { return this.tokens.length; },
+      maxStep() { return this.steps.length; },
+      done() { return this.maxStep === this.total; },
+      cur() { return this.view > 0 ? this.steps[this.view - 1] : null; },
+      finalScore() { return this.done ? this.steps[this.total - 1].score : null; },
+      finalPred() { return this.done ? this.steps[this.total - 1].pred : null; },
+      progressPct() { return (this.maxStep / this.total) * 100; },
+      prevLabel() {
+        if (!this.cur) return 'h₀';
+        return 'h' + this.subs[this.cur.t - 1];
+      },
+
+      /* ---- 详细展开的显示行 ---- */
+      uRows() {
+        const s = this.cur; if (!s) return [];
+        return [0, 1, 2].map(r => ({
+          sym: `u[${r}] = Wxh[${r}][0]×x[0] + Wxh[${r}][1]×x[1] + Wxh[${r}][2]×x[2]`,
+          l2: [0, 1, 2].map(j => `${this.pin(this.Wxh[r][j])}×${this.pin(s.x[j])}`).join(' + '),
+          l3: [0, 1, 2].map(j => this.pfl(this.Wxh[r][j] * s.x[j])).join(' + '),
+          res: this.fmt(s.u[r])
+        }));
+      },
+      vRows() {
+        const s = this.cur; if (!s) return [];
+        return [0, 1, 2].map(r => ({
+          sym: `v[${r}] = Whh[${r}][0]×h[0] + Whh[${r}][1]×h[1] + Whh[${r}][2]×h[2]`,
+          l2: [0, 1, 2].map(j => `${this.pin(this.Whh[r][j])}×${this.pfl(s.hPrev[j])}`).join(' + '),
+          l3: [0, 1, 2].map(j => this.pfl(this.Whh[r][j] * s.hPrev[j])).join(' + '),
+          res: this.fmt(s.v[r])
+        }));
+      },
+      zRows() {
+        const s = this.cur; if (!s) return [];
+        return [0, 1, 2].map(r => ({
+          sym: `z[${r}] = u[${r}] + v[${r}] + bh[${r}]`,
+          l2: `${this.pfl(s.u[r])} + ${this.pfl(s.v[r])} + ${this.pin(this.bh[r])}`,
+          l3: '',
+          res: this.fmt(s.z[r])
+        }));
+      },
+      hRows() {
+        const s = this.cur; if (!s) return [];
+        return [0, 1, 2].map(r => ({
+          sym: `h[${r}] = tanh(z[${r}])`,
+          l2: `tanh(${this.fmt(s.z[r])})`,
+          l3: '',
+          res: this.fmt(s.h[r])
+        }));
+      },
+      outRows() {
+        const s = this.cur; if (!s) return [];
+        return [{
+          sym: 'score = h[0] + h[1] + h[2]',
+          l2: `${this.pfl(s.h[0])} + ${this.pfl(s.h[1])} + ${this.pfl(s.h[2])}`,
+          l3: '',
+          res: `${this.fmt(s.score)}   →   ${s.pred}（score ${s.score >= 0 ? '≥' : '<'} 0）`
+        }];
+      }
+    },
+
+    created() {
+      this.initModel();
+    },
+    mounted() {
+      window.addEventListener('keydown', this.onKey);
+    },
+    beforeUnmount() {
+      this.stopTimer();
+      window.removeEventListener('keydown', this.onKey);
+    },
+
+    methods: {
+      /* ---- 初始化随机参数 ---- */
+      initModel() {
+        this.x = this.tokens.map(() => [randInt(), randInt(), randInt()]);
+        this.Wxh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
+        this.Whh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
+        this.bh = [randInt(), randInt(), randInt()];
+      },
+
+      /* ---- 显示格式化 ---- */
+      fmt(v) { return fmt2(v); },
+      pin(v) { return v < 0 ? '(' + v + ')' : String(v); },          // 整数参数
+      pfl(v) { return v < 0 ? '(' + fmt2(v) + ')' : fmt2(v); },      // 浮点中间量
+      vclass(v) { return v > 0 ? 'v-pos' : (v < 0 ? 'v-neg' : 'v-zero'); },
+      vec(v, isInt) {
+        return v.map(n => ({ t: isInt ? String(n) : fmt2(n), c: this.vclass(n) }));
+      },
+      isPunc(tk) { return !/[A-Za-z0-9]/.test(tk); },
+
+      /* ---- 单步计算 ---- */
+      computeStep(t) {
+        const i = t - 1;
+        const x = this.x[i];
+        const hp = t === 1 ? this.h0.slice() : this.steps[t - 2].h.slice();
+        // ① 输入变换 u = Wxh · x
+        const u = [0, 1, 2].map(r =>
+          this.Wxh[r][0] * x[0] + this.Wxh[r][1] * x[1] + this.Wxh[r][2] * x[2]);
+        // ② 状态传递 v = Whh · h(t-1)
+        const v = [0, 1, 2].map(r =>
+          this.Whh[r][0] * hp[0] + this.Whh[r][1] * hp[1] + this.Whh[r][2] * hp[2]);
+        // ③ 线性组合 z = u + v + bh
+        const z = [0, 1, 2].map(r => u[r] + v[r] + this.bh[r]);
+        // ④ tanh 激活
+        const h = z.map(Math.tanh);
+        // ⑤ 输出
+        const score = h[0] + h[1] + h[2];
+        const pred = score >= 0 ? '积极' : '消极';
+        return { t, token: this.tokens[i], x, hPrev: hp, u, v, z, h, score, pred };
+      },
+
+      /* ---- 控制 ---- */
+      advance() {
+        if (this.done) return;
+        this.steps.push(this.computeStep(this.maxStep + 1));
+        this.view = this.steps.length;
+      },
+      nextStep() {
+        this.stopTimer();
+        this.advance();
+      },
+      togglePlay() {
+        if (this.playing) { this.stopTimer(); return; }
+        if (this.done) this.reset();
+        this.playing = true;
+        this.advance();
+        if (!this.done) {
+          this.timer = setInterval(() => {
+            this.advance();
+            if (this.done) this.stopTimer();
+          }, 1500); // 1.5 秒 / 步
+        }
+      },
+      stopTimer() {
+        if (this.timer) { clearInterval(this.timer); this.timer = null; }
+        this.playing = false;
+      },
+      reset() {
+        this.stopTimer();
+        this.steps = [];
+        this.view = 0;
+      },
+      goto(t) {
+        if (t <= this.maxStep) this.view = t;
+      },
+      onKey(e) {
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'ArrowRight') { e.preventDefault(); this.nextStep(); }
+        else if (e.key === ' ') { e.preventDefault(); this.togglePlay(); }
+        else if (e.key === 'r' || e.key === 'R') { this.reset(); }
+      }
+    }
+  });
+
+  /* ---- 子组件:向量展示 ---- */
+  app.component('vec-dsp', {
+    props: {
+      v: { type: Array, required: true },
+      isInt: { type: Boolean, default: false },
+      label: { type: String, default: '' }
+    },
+    computed: {
+      items() {
+        return this.v.map(n => ({
+          t: this.isInt ? String(n) : fmt2(n),
+          c: n > 0 ? 'v-pos' : (n < 0 ? 'v-neg' : 'v-zero')
+        }));
+      }
+    },
+    template: `
+      <span class="vec-line mono">
+        <span v-if="label" class="vec-label">{{ label }} = </span>[
+        <template v-for="(e, j) in items"><span :class="e.c">{{ e.t }}</span><span v-if="j < items.length - 1">,</span></template>
+        ]
+      </span>`
+  });
+
+  /* ---- 子组件:矩阵展示(数值热度着色) ---- */
+  app.component('mat-dsp', {
+    props: {
+      m: { type: Array, required: true },
+      name: { type: String, default: '' },
+      max: { type: Number, default: 5 }
+    },
+    computed: {
+      flat() { return this.m.flat(); }
+    },
+    methods: {
+      heat(n) {
+        const a = Math.min(Math.abs(n) / this.max, 1);
+        const alpha = 0.08 + 0.28 * a;
+        return n >= 0
+          ? { background: `oklch(0.78 0.165 155 / ${alpha})` }
+          : { background: `oklch(0.71 0.175 22 / ${alpha})` };
+      },
+      cls(n) { return n > 0 ? 'v-pos' : (n < 0 ? 'v-neg' : 'v-zero'); }
+    },
+    template: `
+      <div class="mat-wrap">
+        <div class="mat-name mono">{{ name }}</div>
+        <div class="matrix" :class="{ wide: flat.length > 3 }">
+          <div class="mcell" v-for="(n, k) in flat" :key="k" :class="cls(n)" :style="heat(n)">{{ n }}</div>
+        </div>
+      </div>`
+  });
+
+  app.mount('#app');
+</script>
+</body>
+</html>
