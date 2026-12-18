@@ -1,0 +1,310 @@
+{
+  "tag": "exp6_vocab5000",
+  "state": {
+    "args": {
+      "vocab_size": 5000,
+      "seeds": [
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "epochs": 40,
+      "batch_size": 256,
+      "lr": 0.005,
+      "lr_schedule": "cosine",
+      "weight_decay": 0.0,
+      "clip": 1.0,
+      "emb_std": 0.1,
+      "w_std": 0.5,
+      "patience": 10,
+      "stop_if_perfect": false,
+      "tag": "exp6_vocab5000",
+      "export": false,
+      "skip_training": false
+    },
+    "best_seed": 45,
+    "results": [
+      {
+        "seed": 41,
+        "best_val_acc": 0.7586872586872587,
+        "best_epoch": 2,
+        "epochs_run": 12,
+        "elapsed_sec": 2.9
+      },
+      {
+        "seed": 42,
+        "best_val_acc": 0.7668918918918919,
+        "best_epoch": 9,
+        "epochs_run": 19,
+        "elapsed_sec": 4.4
+      },
+      {
+        "seed": 43,
+        "best_val_acc": 0.7760617760617761,
+        "best_epoch": 7,
+        "epochs_run": 17,
+        "elapsed_sec": 4.0
+      },
+      {
+        "seed": 44,
+        "best_val_acc": 0.7625482625482626,
+        "best_epoch": 12,
+        "epochs_run": 22,
+        "elapsed_sec": 5.2
+      },
+      {
+        "seed": 45,
+        "best_val_acc": 0.7876447876447876,
+        "best_epoch": 5,
+        "epochs_run": 15,
+        "elapsed_sec": 3.6
+      }
+    ],
+    "best_val_acc": 0.7876447876447876,
+    "best_epoch": 5
+  },
+  "rounding": "half-up to 2 decimals",
+  "test_accuracy_raw_weights": {
+    "accuracy": 0.8238993710691824,
+    "correct": 2489,
+    "total": 3021,
+    "english": {
+      "accuracy": 0.8660076880834706,
+      "correct": 1577,
+      "total": 1821
+    },
+    "chinese": {
+      "accuracy": 0.76,
+      "correct": 912,
+      "total": 1200
+    }
+  },
+  "test_accuracy_rounded_weights": {
+    "accuracy": 0.8272095332671301,
+    "correct": 2499,
+    "total": 3021,
+    "english": {
+      "accuracy": 0.8682042833607908,
+      "correct": 1581,
+      "total": 1821
+    },
+    "chinese": {
+      "accuracy": 0.765,
+      "correct": 918,
+      "total": 1200
+    }
+  },
+  "validation_accuracy_rounded_weights": {
+    "accuracy": 0.7837837837837838,
+    "correct": 1624,
+    "total": 2072,
+    "english": {
+      "accuracy": 0.7649082568807339,
+      "correct": 667,
+      "total": 872
+    },
+    "chinese": {
+      "accuracy": 0.7975,
+      "correct": 957,
+      "total": 1200
+    }
+  },
+  "baseline": {
+    "majority_class": "positive",
+    "accuracy": 0.5375703409467064,
+    "positive": 1624,
+    "negative": 1397,
+    "total": 3021
+  },
+  "n_params": 15024,
+  "vocab_size": 5001,
+  "split": {
+    "dataset": {
+      "english": "stanfordnlp/sst2 (Hugging Face)",
+      "chinese": "lansinuote/ChnSentiCorp (Hugging Face)",
+      "note": "SST-2 official test has no public labels (all -1); the English test is a stratified holdout from the official train split, fixed seed, never used for training or tuning."
+    },
+    "max_tokens": 20,
+    "vocab_size": 4001,
+    "unk_id": 0,
+    "split_seed": 20261218,
+    "sizes": {
+      "train": 75128,
+      "validation": 2072,
+      "test": 3021
+    },
+    "per_dataset_counts": {
+      "train": {
+        "chnsenticorp": {
+          "0": 4801,
+          "1": 4799
+        },
+        "sst2": {
+          "0": 28975,
+          "1": 36553
+        }
+      },
+      "validation": {
+        "chnsenticorp": {
+          "0": 607,
+          "1": 593
+        },
+        "sst2": {
+          "0": 428,
+          "1": 444
+        }
+      },
+      "test": {
+        "chnsenticorp": {
+          "0": 592,
+          "1": 608
+        },
+        "sst2": {
+          "0": 805,
+          "1": 1016
+        }
+      }
+    },
+    "label_distribution": {
+      "train": {
+        "0": 33776,
+        "1": 41352
+      },
+      "validation": {
+        "0": 1035,
+        "1": 1037
+      },
+      "test": {
+        "0": 1397,
+        "1": 1624
+      }
+    },
+    "english_holdout_from_sst2_train": 1821,
+    "vocab_token_coverage_train": 0.9259132732348202,
+    "length_stats": {
+      "train": {
+        "mean": 10.487860717708445,
+        "median": 9.0
+      }
+    }
+  },
+  "sample_predictions": [
+    {
+      "sentence": "I love you, China!",
+      "tokens": [
+        "I",
+        "love",
+        "you",
+        ",",
+        "China",
+        "!"
+      ],
+      "score": 2.723378,
+      "prediction": "积极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "This movie is great!",
+      "tokens": [
+        "This",
+        "movie",
+        "is",
+        "great",
+        "!"
+      ],
+      "score": 2.09224,
+      "prediction": "积极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "This is terrible.",
+      "tokens": [
+        "This",
+        "is",
+        "terrible",
+        "."
+      ],
+      "score": -2.241566,
+      "prediction": "消极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "I do not like it.",
+      "tokens": [
+        "I",
+        "do",
+        "not",
+        "like",
+        "it",
+        "."
+      ],
+      "score": -2.306402,
+      "prediction": "消极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "我今天很开心",
+      "tokens": [
+        "我",
+        "今",
+        "天",
+        "很",
+        "开",
+        "心"
+      ],
+      "score": -0.038043,
+      "prediction": "消极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "这个产品太差了",
+      "tokens": [
+        "这",
+        "个",
+        "产",
+        "品",
+        "太",
+        "差",
+        "了"
+      ],
+      "score": -2.723326,
+      "prediction": "消极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "服务很好,下次还会来",
+      "tokens": [
+        "服",
+        "务",
+        "很",
+        "好",
+        ",",
+        "下",
+        "次",
+        "还",
+        "会",
+        "来"
+      ],
+      "score": 2.527757,
+      "prediction": "积极",
+      "oov_tokens": []
+    },
+    {
+      "sentence": "一点都不好用。",
+      "tokens": [
+        "一",
+        "点",
+        "都",
+        "不",
+        "好",
+        "用",
+        "。"
+      ],
+      "score": -1.644108,
+      "prediction": "消极",
+      "oov_tokens": []
+    }
+  ]
+}

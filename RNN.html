@@ -109,6 +109,28 @@
   }
   .input-msg.err { color: var(--neg); }
   .input-msg.warn { color: var(--warn); }
+  .model-status {
+    margin-bottom: 18px; padding: 12px 16px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); color: var(--dim);
+    font-size: 13px; line-height: 1.6;
+  }
+  .model-status.err {
+    border-color: oklch(0.71 0.175 22 / 0.42);
+    background: oklch(0.71 0.175 22 / 0.1);
+    color: var(--neg);
+  }
+  .model-status .retry-btn {
+    margin-left: 10px; padding: 3px 12px; border-radius: 999px;
+    border: 1px solid currentColor; background: transparent; color: inherit;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .model-status .hint { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .model-meta {
+    margin-top: 10px; font-size: 12px; color: var(--dimmer); line-height: 1.7;
+  }
+  .model-meta b { color: var(--dim); font-weight: 600; }
+  .oov-note { font-size: 11px; color: var(--warn); }
 
   .verdict-card {
     background: var(--card); border: 1px solid var(--line);
@@ -182,7 +204,7 @@
     scrollbar-color: oklch(0.4 0.04 268) transparent;
   }
   .emb-row {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     padding: 5px 2px;
   }
   .emb-row + .emb-row { border-top: 1px dashed oklch(0.4 0.03 268 / 0.5); }
@@ -540,19 +562,28 @@
       </div>
     </header>
 
+    <div v-if="modelLoading" class="model-status">正在加载训练好的模型 model.json …</div>
+    <div v-else-if="modelError" class="model-status err" role="alert">
+      <b>模型加载失败：</b>{{ modelError }}
+      <button type="button" class="retry-btn" @click="loadModel">重试</button>
+      <div class="hint">请确认 model.json 与 index.html 位于同一目录，并通过本地 HTTP 服务（如 <span class="mono">python3 -m http.server</span>）访问页面。</div>
+    </div>
+
+    <template v-if="modelReady">
     <!-- ═══════════ 模型参数 ═══════════ -->
     <section>
       <div class="sec-head">
         <h2>模型参数</h2>
-        <span class="hint">词向量维度 = 3,隐藏状态维度 = 3;参数均为 [-5, 5] 随机整数</span>
+        <span class="hint">词向量维度 = 3,隐藏状态维度 = 3;参数由小型中英文情感数据集训练得到</span>
       </div>
       <div class="param-grid">
         <div class="card">
-          <div class="p-title">词向量 x<span class="sub">t</span> <span class="dim-tag">3 维 · 随机整数</span></div>
+          <div class="p-title">词向量 x<span class="sub">t</span> <span class="dim-tag">3 维 · 训练得到</span></div>
           <div class="emb-list">
             <div class="emb-row" v-for="(tk, i) in tokens" :key="i + '-' + tk">
               <span class="emb-token" :class="{ 'tk-punc': isPunc(tk) }">{{ tk }}</span>
-              <vec-dsp :v="x[i]" :is-int="true"></vec-dsp>
+              <vec-dsp :v="x[i]"></vec-dsp>
+              <span v-if="xOOV[i]" class="oov-note">未登录词,使用 &lt;UNK&gt; 向量</span>
             </div>
           </div>
         </div>
@@ -571,7 +602,10 @@
         <span class="mono">h<span class="sub">0</span> = [0, 0, 0]</span>。
         <b>分类规则:</b>情感得分 <span class="mono">score = h<span class="sub">t</span></span> 三个分量之和,
         <span class="mono">score ≥ 0 →「积极」</span>,否则<span class="mono">→「消极」</span>(以最后一个时间步为最终预测)。
-        模型未训练,随机参数仅用于演示 RNN 计算流程与隐藏状态传递;所有计算结果保留 2 位小数。
+        模型由公开中英文情感数据集离线训练得到;权重与词向量四舍五入到 2 位小数后固定,刷新页面不再改变。所有计算结果保留 2 位小数。
+      </div>
+      <div class="model-meta" v-if="modelMeta">
+        训练数据：{{ modelMeta.datasetLabel }}公开情感数据集 · 测试集准确率：{{ accuracyPct }}%（多数类基线 {{ baselinePct }}%） · 模型规模：{{ nParamsText }} 个参数。模型很小,对反讽、否定、长句等情况可能出错。
       </div>
     </section>
 
@@ -587,7 +621,7 @@
           <!-- 初始状态 h0 -->
           <div class="tl-node clickable" data-step="0" :class="{ on: view === 0 }" @click="goto(0)">
             <div class="tl-tag">初始状态</div>
-            <div class="vec-line mono"><span class="vec-label">h₀ = </span>[<template v-for="(e, j) in vec(h0, true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
+            <div class="vec-line mono"><span class="vec-label">h₀ = </span>[<template v-for="(e, j) in vec(h0, false)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
             <div class="tl-note">t = 0</div>
           </div>
 
@@ -601,7 +635,7 @@
                  @click="goto(i + 1)">
               <div class="tl-tag">t = {{ i + 1 }}</div>
               <div class="tl-token">{{ tk }}</div>
-              <div class="vec-line mono"><span class="vec-label">x = </span>[<template v-for="(e, j) in vec(x[i], true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
+              <div class="vec-line mono"><span class="vec-label">x = </span>[<template v-for="(e, j) in vec(x[i], false)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
               <div class="vec-line mono">
                 <span class="vec-label">h{{ toSub(i + 1) }} = </span>
                 <template v-if="i < maxStep">[<template v-for="(e, j) in vec(steps[i].h, false)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</template>
@@ -653,7 +687,7 @@
           <div class="stage">
             <div class="stage-tag">① 输入变换</div>
             <div class="stage-f mono">u = Wxh · x<span class="sub">t</span></div>
-            <vec-dsp :v="cur.x" :is-int="true" label="x"></vec-dsp>
+            <vec-dsp :v="cur.x" label="x"></vec-dsp>
             <vec-dsp :v="cur.u" label="u"></vec-dsp>
           </div>
           <div class="stage-arrow">→</div>
@@ -710,12 +744,13 @@
         <div class="fblock anim">
           <h3><span class="num">①</span> 输入变换 <span class="fml">u = Wxh · x<span class="sub">t</span>(矩阵 × 向量)</span></h3>
           <div class="ctx">
-            <vec-dsp :v="Wxh[0]" :is-int="true" label="Wxh[0]"></vec-dsp>
-            <vec-dsp :v="Wxh[1]" :is-int="true" label="Wxh[1]" style="margin-left:18px"></vec-dsp>
-            <vec-dsp :v="Wxh[2]" :is-int="true" label="Wxh[2]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Wxh[0]" label="Wxh[0]"></vec-dsp>
+            <vec-dsp :v="Wxh[1]" label="Wxh[1]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Wxh[2]" label="Wxh[2]" style="margin-left:18px"></vec-dsp>
             <div style="margin-top:6px">
-              <vec-dsp :v="cur.x" :is-int="true" label="x"></vec-dsp>
+              <vec-dsp :v="cur.x" label="x"></vec-dsp>
               <span class="tl-note" style="margin-left:10px">← 词元“{{ cur.token }}”的词向量</span>
+              <span v-if="xOOV[cur.t - 1]" class="oov-note" style="margin-left:6px">未登录词,使用 &lt;UNK&gt; 向量</span>
             </div>
           </div>
           <div class="frow" v-for="(row, r) in uRows" :key="'u' + r">
@@ -729,9 +764,9 @@
         <div class="fblock anim d1">
           <h3><span class="num">②</span> 状态传递 <span class="fml">v = Whh · h<span class="sub">t-1</span>(上一时刻隐藏状态 {{ prevLabel }})</span></h3>
           <div class="ctx">
-            <vec-dsp :v="Whh[0]" :is-int="true" label="Whh[0]"></vec-dsp>
-            <vec-dsp :v="Whh[1]" :is-int="true" label="Whh[1]" style="margin-left:18px"></vec-dsp>
-            <vec-dsp :v="Whh[2]" :is-int="true" label="Whh[2]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Whh[0]" label="Whh[0]"></vec-dsp>
+            <vec-dsp :v="Whh[1]" label="Whh[1]" style="margin-left:18px"></vec-dsp>
+            <vec-dsp :v="Whh[2]" label="Whh[2]" style="margin-left:18px"></vec-dsp>
             <div style="margin-top:6px">
               <vec-dsp :v="cur.hPrev" :label="'h prev(' + prevLabel + ')'"></vec-dsp>
             </div>
@@ -780,7 +815,7 @@
         </div>
 
         <div class="foot-note">
-          注:计算均以全精度进行,展示数值四舍五入至 2 位小数,使用展示值手工复算可能存在 ±0.01 的舍入差异;
+          注:模型权重与词向量固定为 2 位小数(展示值即计算值),中间结果以全精度计算、展示数值四舍五入至 2 位小数,用展示后的中间值手工复算可能存在 ±0.01 的舍入差异;
           tanh 输出范围为 (−1, 1),当 |z| 较大时(如 |z| ≥ 3)输出显示为 ±1.00,即进入饱和区。
         </div>
       </div>
@@ -791,10 +826,12 @@
       </div>
     </section>
 
+    </template>
+
   </div>
 
   <!-- ═══════════ 控制栏 ═══════════ -->
-  <div class="controls">
+  <div class="controls" v-if="modelReady">
     <button class="btn btn-primary" @click="nextStep" :disabled="done" aria-label="下一步">
       <span class="ico">⏭</span> 下一步
     </button>
@@ -811,7 +848,7 @@
       </div>
     </div>
     <div class="kb">
-      快捷键:<b>→</b> 下一步 · <b>空格</b> 自动播放 / 暂停 · <b>R</b> 重置(重置仅回到 t=0,参数保持不变;刷新页面可重新随机生成参数)
+      快捷键:<b>→</b> 下一步 · <b>空格</b> 自动播放 / 暂停 · <b>R</b> 重置(重置仅回到 t=0,参数保持不变;刷新页面参数同样不变)
     </div>
   </div>
 </div>
@@ -825,9 +862,6 @@
   function fmt2(v) {
     var r = Math.round(v * 100) / 100;
     return (Object.is(r, -0) ? 0 : r).toFixed(2);
-  }
-  function randInt() {
-    return Math.floor(Math.random() * 11) - 5; // [-5, 5] 随机整数
   }
   // 将非负整数转换为 Unicode 下标字符（支持任意长度时间步，如 h₁₀、h₂₀）
   function toSubscript(n) {
@@ -897,8 +931,9 @@
         inputError: '',
         inputNotice: '',
         tokens: tokenizeSentence(DEFAULT_SENTENCE),
-        tokenVectorMap: new Map(), // 会话内词向量 Map 缓存（键为归一化后的词元）
+        tokenVectorMap: new Map(), // 会话内词向量 Map 缓存（键为归一化后的词元；值来自 model.json）
         x: [],            // 当前句每个词元的 3 维词向量
+        xOOV: [],         // 每个词元是否为未登录词（使用 <UNK> 向量）
         Wxh: [],          // 3×3
         Whh: [],          // 3×3
         bh: [],           // 3
@@ -906,7 +941,13 @@
         steps: [],        // 已计算的时间步结果
         view: 0,          // 当前查看的时间步(0 = 初始状态)
         playing: false,
-        timer: null
+        timer: null,
+        modelLoading: true,
+        modelReady: false,
+        modelError: '',
+        modelMeta: null,
+        modelVocab: {},
+        modelUnk: null
       };
     },
 
@@ -918,6 +959,9 @@
       finalScore() { return this.done ? this.steps[this.total - 1].score : null; },
       finalPred() { return this.done ? this.steps[this.total - 1].pred : null; },
       progressPct() { return this.total ? (this.maxStep / this.total) * 100 : 0; },
+      accuracyPct() { return this.modelMeta ? (this.modelMeta.testAccuracy * 100).toFixed(1) : '—'; },
+      baselinePct() { return this.modelMeta ? (this.modelMeta.baselineAccuracy * 100).toFixed(1) : '—'; },
+      nParamsText() { return this.modelMeta ? Number(this.modelMeta.nParams).toLocaleString('en-US') : '—'; },
       prevLabel() {
         if (!this.cur) return 'h₀';
         return 'h' + toSubscript(this.cur.t - 1);
@@ -972,7 +1016,7 @@
     },
 
     created() {
-      this.initModel();
+      this.loadModel();
     },
     mounted() {
       window.addEventListener('keydown', this.onKey);
@@ -990,24 +1034,55 @@
     },
 
     methods: {
-      /* ---- 初始化随机参数（页面加载时仅执行一次） ---- */
-      initModel() {
-        this.Wxh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
-        this.Whh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
-        this.bh = [randInt(), randInt(), randInt()];
-        this.assignVectorsForTokens(this.tokens);
+      /* ---- 页面加载时读取训练好的 model.json（读取失败时给出提示，页面不白屏） ---- */
+      async loadModel() {
+        this.modelLoading = true;
+        this.modelError = '';
+        try {
+          const url = new URL('model.json', window.location.href).href;
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const m = await res.json();
+          const okShape = m && m.meta && Array.isArray(m.Wxh) && m.Wxh.length === 3
+            && Array.isArray(m.Whh) && m.Whh.length === 3
+            && Array.isArray(m.bh) && m.bh.length === 3
+            && Array.isArray(m.unk) && m.unk.length === 3
+            && m.vocab && typeof m.vocab === 'object';
+          if (!okShape) throw new Error('model.json 结构不完整或格式不正确');
+          this.Wxh = m.Wxh;
+          this.Whh = m.Whh;
+          this.bh = m.bh;
+          this.modelVocab = m.vocab;
+          this.modelUnk = m.unk;
+          this.modelMeta = m.meta;
+          this.tokenVectorMap = new Map();
+          this.modelReady = true;
+          this.reset();
+          this.assignVectorsForTokens(this.tokens);
+        } catch (err) {
+          this.modelReady = false;
+          this.modelError = (err && err.message) ? err.message : String(err);
+        } finally {
+          this.modelLoading = false;
+        }
       },
 
-      /* ---- 为当前词元列表查找或生成 3 维词向量（同一会话内用 Map 缓存） ---- */
+      /* ---- 从训练好的词表查 3 维词向量；词表外使用 <UNK> 向量（同一会话内用 Map 缓存） ---- */
+      hasVocabToken(tk) {
+        const key = normalizeTokenKey(tk);
+        return Object.prototype.hasOwnProperty.call(this.modelVocab, key);
+      },
       getTokenVector(tk) {
         const key = normalizeTokenKey(tk);
         if (!this.tokenVectorMap.has(key)) {
-          this.tokenVectorMap.set(key, [randInt(), randInt(), randInt()]);
+          const v = this.hasVocabToken(tk) ? this.modelVocab[key] : this.modelUnk;
+          this.tokenVectorMap.set(key, v.slice());
         }
         return this.tokenVectorMap.get(key).slice();
       },
       assignVectorsForTokens(tokens) {
         this.x = tokens.map(tk => this.getTokenVector(tk));
+        this.xOOV = tokens.map(tk => !this.hasVocabToken(tk));
       },
 
       /* ---- 输入提交与边界处理 ---- */
@@ -1018,6 +1093,7 @@
         this.applySentence();
       },
       applySentence() {
+        if (!this.modelReady) return;
         const parsed = tokenizeSentence(this.inputText);
         if (parsed.length === 0) {
           this.inputError = '请输入至少一个有效字符（不能为空或全空白）';
@@ -1061,7 +1137,7 @@
       /* ---- 显示格式化 ---- */
       toSub(n) { return toSubscript(n); },
       fmt(v) { return fmt2(v); },
-      pin(v) { return v < 0 ? '(' + v + ')' : String(v); },          // 整数参数
+      pin(v) { return v < 0 ? '(' + fmt2(v) + ')' : fmt2(v); },       // 2 位小数参数
       pfl(v) { return v < 0 ? '(' + fmt2(v) + ')' : fmt2(v); },      // 浮点中间量
       vclass(v) { return v > 0 ? 'v-pos' : (v < 0 ? 'v-neg' : 'v-zero'); },
       vec(v, isInt) {
@@ -1098,10 +1174,12 @@
         this.view = this.steps.length;
       },
       nextStep() {
+        if (!this.modelReady) return;
         this.stopTimer();
         this.advance();
       },
       togglePlay() {
+        if (!this.modelReady) return;
         if (this.playing) { this.stopTimer(); return; }
         if (this.done) this.reset();
         this.playing = true;
@@ -1126,6 +1204,7 @@
         if (t <= this.maxStep) this.view = t;
       },
       onKey(e) {
+        if (!this.modelReady) return;
         const tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (e.key === 'ArrowRight') { e.preventDefault(); this.nextStep(); }
@@ -1176,13 +1255,14 @@
           ? { background: `oklch(0.78 0.165 155 / ${alpha})` }
           : { background: `oklch(0.71 0.175 22 / ${alpha})` };
       },
+      fmt(n) { return fmt2(n); },
       cls(n) { return n > 0 ? 'v-pos' : (n < 0 ? 'v-neg' : 'v-zero'); }
     },
     template: `
       <div class="mat-wrap">
         <div class="mat-name mono">{{ name }}</div>
         <div class="matrix" :class="{ wide: flat.length > 3 }">
-          <div class="mcell" v-for="(n, k) in flat" :key="k" :class="cls(n)" :style="heat(n)">{{ n }}</div>
+          <div class="mcell" v-for="(n, k) in flat" :key="k" :class="cls(n)" :style="heat(n)">{{ fmt(n) }}</div>
         </div>
       </div>`
   });

@@ -29,7 +29,8 @@ https://sjiayi093-debug.github.io/rnn-visualization/
 * 展示输入权重矩阵 Wxh。
 * 展示循环权重矩阵 Whh。
 * 展示偏置向量 bh。
-* 示例参数采用 -5 到 5 范围内的随机整数。
+* 参数来自公开中英文情感数据集（SST-2 + ChnSentiCorp）的离线训练，已四舍五入到 2 位小数并保存在 model.json；刷新页面不会改变参数。
+* 展示当前输入句子的词向量；词表外的 token 会标注「未登录词,使用 <UNK> 向量」。
 
 3. 逐步计算过程
 
@@ -45,16 +46,16 @@ h(t) = tanh(Wxh · x(t) + Whh · h(t-1) + bh)
 
 * 下一步：手动推进一个时间步。
 * 自动播放：自动展示 RNN 的计算过程。
-* 重置：返回初始状态。
+* 重置：返回初始状态（不改变参数）。
 * 时间步进度：跟踪整个计算过程。
+* 快捷键：→ 下一步、空格 自动播放 / 暂停、R 重置。
+* 支持任意输入（中文按单字、英文单词、数字串、标点、emoji 各自成 token），最多 20 个 token。
 
 5. 输出结果展示
 
-通过示例输入句子：
+默认输入句子是 “I love you, China!”，也可以输入任意中英文、数字、标点或 emoji；确认后整个时间步展开图会按输入的 token 重新生成（最多 20 个 token）。
 
-“I love you, China!”
-
-观察模型在不同时间步中的状态变化，以及最终的积极或消极二分类演示结果。
+观察模型在不同时间步中的状态变化，以及最终的积极或消极二分类结果。当前模型为 3 维 RNN，在测试集上准确率 82.7%（多数类基线 53.8%）。
 
 🧠 RNN 工作原理
 
@@ -89,33 +90,83 @@ https://sjiayi093-debug.github.io/rnn-visualization/
 
 本地运行
 
+页面通过 fetch 读取同目录的 model.json，所以不能直接双击 index.html（file:// 下 fetch 会被浏览器拦截）。请启动一个本地静态服务：
+
 1. 下载或克隆本项目：
 
 git clone https://github.com/sjiayi093-debug/rnn-visualization.git
 
-2. 进入项目目录：
+2. 进入项目目录并启动静态服务器：
 
 cd rnn-visualization
+python3 -m http.server 8765
 
-3. 使用浏览器打开 index.html。
+3. 浏览器访问 http://127.0.0.1:8765/index.html
+
+如果 model.json 读取失败，页面会显示「模型加载失败」提示与重试按钮，不会白屏。
 
 📁 项目结构
 
 rnn-visualization/
 │
-├── index.html       # 网站首页
-├── RNN.html         # RNN 可视化原始页面
-├── 模型图解.md       # RNN 模型原理与计算说明
-├── .gitignore       # Git 忽略配置
-└── README.md        # 项目介绍文档
+├── index.html                         # 网站首页
+├── RNN.html                           # RNN 可视化页面（与 index.html 保持完全一致）
+├── model.json                         # 训练后的权重、词表与评估指标（页面加载时读取）
+├── 模型图解.md                         # RNN 模型原理与计算说明
+├── .gitignore
+├── README.md
+└── train/                             # 离线训练与验证脚本（不进入网页）
+    ├── tokenizer.py                   # 与网页 JS 相同规则的 Python 分词实现
+    ├── tokenize_parity.py / tokenize_parity.mjs  # Python / JS 分词逐 token 对照测试
+    ├── download_data.py               # 下载 SST-2 + ChnSentiCorp 的公开 parquet
+    ├── data.py                        # 划分 train/val/test、建词表、编码
+    ├── train.py                       # NumPy 手写 3 维 RNN（BPTT + Adam + 早停）
+    ├── export_model.py                # 四舍五入、重新评估测试集、导出 model.json
+    ├── e2e_test.mjs                   # 真实 Chrome 端到端测试
+    └── training_report.json           # 本次训练/测试/样例预测的完整记录
 
-📌 项目说明
+📌 模型与训练说明
 
-本项目主要用于学习和演示 RNN 的基本计算机制。
+当前页面使用一个小型 3 维 RNN 情感分类模型，结构与页面公式严格一致：
 
-当前展示的是教学示例模型，使用随机示例参数帮助理解矩阵运算、隐藏状态传递和时间步展开，并不代表经过真实数据训练的情感分析模型。
+h(t) = tanh(Wxh · x(t) + Whh · h(t-1) + bh),  h0 = [0,0,0]
+score = h0 + h1 + h2,  score ≥ 0 → 积极，否则 → 消极
 
-刷新页面可能会重新生成示例参数，因此不同运行过程中的计算结果可能有所不同。
+* 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集，混合训练。
+* 划分：训练集 75,128 / 验证集 2,072 / 测试集 3,021 条（测试集全程不参与训练与调参）。
+  注：SST-2 官方 test 标签未公开（全部为 -1），所以英文测试集是从 SST-2 官方 train 中
+  用固定随机种子分层留出的 1,821 条；中文测试集为 ChnSentiCorp 官方 test 的 1,200 条。
+* 词表：训练集最高频的 5,000 个 token + <UNK>；网页遇到词表外 token 使用 <UNK> 向量并标注。
+* 词向量 3 维、隐藏状态 3 维；Wxh 3×3、Whh 3×3、bh 3 维，共 15,024 个可训练参数。
+* 训练：NumPy 手写 BPTT，Adam，梯度裁剪 1.0，按验证集准确率早停，多个随机种子选验证集最优。
+* 测试集准确率（用四舍五入到 2 位小数的权重评估）：82.7%（2,499 / 3,021）；
+  总是预测多数类的基线：53.8%。
+* 网页输入最多 20 个 token（超出截断并提示），与训练/评估时的输入长度一致。
+
+模型很小，对反讽、否定、长句等情况可能出错。完整指标、种子与 8 句样例预测见 train/training_report.json。
+
+📈 重新训练 / 更新 model.json
+
+在项目根目录执行：
+
+    python3 train/download_data.py
+    python3 train/data.py --vocab-size 5000
+    python3 train/train.py --vocab-size 5000 --seeds 41 42 43 44 45 --epochs 40 --lr 0.005 --tag exp6_vocab5000 --export
+
+说明：
+
+* 依赖 Python 3（numpy、pandas、pyarrow、requests、regex）。
+* train.py 训练结束后会把验证集最优的权重四舍五入到 2 位小数、用四舍五入后的权重重新在测试集评估，并覆盖仓库根目录的 model.json；同时更新 train/training_report.json。
+* 只想从已保存的最好参数重新导出：python3 train/export_model.py --tag exp6_vocab5000
+* 验证分词一致性（Python 与网页 JS 必须逐 token 相同）：python3 train/tokenize_parity.py --all
+* 真实 Chrome 端到端测试（需在 chrome://inspect/#remote-debugging 开启远程调试）：node train/e2e_test.mjs
+
+🚀 线上部署
+
+1. 把改动提交并推送到 main 分支：git add . && git commit -m "训练 RNN 情感模型并接入 model.json" && git push origin main
+2. GitHub Pages 从 main 分支根目录 / 部署（本仓库已是该配置），推送后等待 Pages 构建完成。
+3. 打开 https://sjiayi093-debug.github.io/rnn-visualization/ 验证；一次硬刷新（Cmd+Shift+R）以避开旧缓存。
+4. 页面必须通过 HTTP(S) 访问（本地用 python3 -m http.server 8765）；直接 file:// 打开时 fetch 读不到 model.json，页面会给出加载失败提示。
 
 🎯 项目目标
 
