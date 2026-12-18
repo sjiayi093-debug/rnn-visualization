@@ -1,4 +1,4 @@
-local server: http://127.0.0.1:57831/index.html
+local server: http://127.0.0.1:61386/index.html
 
 === 1. 初始加载 / model.json 接入 ===
 {"ready":true,"tokens":"[\"I\",\"love\",\"you\",\",\",\"China\",\"!\"]","total":6,"maxStep":0,"timelineNodes":8,"prog":"时间步 0 / 6","oov":"[false,false,false,false,false,false]","oovNoteCount":0,"embRows":6}
@@ -10,6 +10,8 @@ PASS  默认总时间步 6，初始 maxStep 0
 PASS  时间轴节点数 8（h0 + 6 步 + 输出）  — 8
 PASS  进度文字为 时间步 0 / 6  — 时间步 0 / 6
 PASS  页面不再出现“随机”旧文案
+PASS  P0: 公式符号说明可见（先认符号 / Wxh / Whh / bh）
+PASS  P0: 隐藏状态传递的“为什么”说明可见
 PASS  默认句子的 6 个词都在词表中（无 OOV 标注）  — [false,false,false,false,false,false]
 PASS  词向量表按当前 6 个 token 渲染  — 6
 PASS  模型参数数值为 2 位小数
@@ -26,7 +28,10 @@ PASS  完成后下一步按钮禁用
 PASS  点击节点回顾: view=3 显示 t=3 的 token  — {"view":3,"t":3,"token":"you"}
 PASS  独立复算 t=3 的 u/v/z/h/score 一致 (maxDiff 0.00e+0)
 PASS  详细展开面板有数值行
+PASS  P0: 当前步的动态传递说明出现（上一步 h₂ → v → h₃）  — 这一步的传递：上一步的 h₂ = [0.81, 0.44, 0.46] 乘 Whh 得到 v = [1.91, 1.19, 0.39]；v 再加当前输入 u 和 bh、过 tanh，才得到这一步的 h₃。读完后，h₃ 会继续传给下一步（t 
+PASS  P0: 时间轴当前箭头标出“传给 t = 3”  — 传给 t = 3
 PASS  独立复算 t=1 的数值一致 (maxDiff 0.00e+0)
+PASS  P0: t=1 的说明解释 h₀ 全零（无上一步）  — 这一步的传递：第 1 步还没有上一步：h₀ = [0.00, 0.00, 0.00]，所以 v = Whh·h₀ = [0.00, 0.00, 0.00]，这一步只从当前 x₁ 得到 h₁。
 
 === 3. 8 个指定句子（页面中实际运行） ===
   "I love you, China!" -> tokens=["I","love","you",",","China","!"] score=2.63 积极
@@ -76,13 +81,13 @@ PASS  全空白输入同样给出提示
 
 === 8. 超过 60 token 的长句 ===
 long-test visibility: visible
-{"n":60,"notice":"词元数超出上限（最多 60 个），已自动截取前 60 个词元（原共 62 个）","scroll":{"sw":13358,"cw":1094,"overflow":"auto"},"vis":{"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8631.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"},"pageOverflow":false,"visibility":"visible"}
+{"n":60,"notice":"词元数超出上限（最多 60 个），已自动截取前 60 个词元（原共 62 个）","scroll":{"sw":13358,"cw":1094,"overflow":"auto"},"vis":{"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8648.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"},"pageOverflow":false,"visibility":"visible"}
 PASS  62 token 截断为 60 并提示  — 词元数超出上限（最多 60 个），已自动截取前 60 个词元（原共 62 个）
 PASS  词向量表与时间轴节点随 60 token 更新  — 60/62
 PASS  隐藏状态时间轴可横向滚动 (scrollWidth>clientWidth)  — {"sw":13358,"cw":1094,"overflow":"auto"}
 PASS  整页没有横向溢出
 PASS  60 个时间步节点互不重叠  — overlaps=0
-PASS  第 40 步节点自动滚入可见区域  — {"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8631.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"}
+PASS  第 40 步节点自动滚入可见区域  — {"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8648.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"}
 reset phase: {"maxStep":0,"view":0,"scrollLeft":0,"visibility":"visible"}
 PASS  重置后时间轴滚动回最左（t=0）  — {"maxStep":0,"view":0,"scrollLeft":0,"visibility":"visible"}
 
@@ -100,5 +105,5 @@ window errors: []
 PASS  正常操作全程控制台无 error/warning  — []
 PASS  全程无未捕获异常  — []
 
-SUMMARY: 59/59 checks passed; failures=0
+SUMMARY: 64/64 checks passed; failures=0
 EXIT=0
