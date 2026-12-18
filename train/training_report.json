@@ -1,5 +1,5 @@
 {
-  "tag": "exp6_vocab5000",
+  "tag": "final",
   "state": {
     "args": {
       "vocab_size": 5000,
@@ -15,101 +15,150 @@
       "lr": 0.005,
       "lr_schedule": "cosine",
       "weight_decay": 0.0,
+      "dropout": 0.1,
+      "label_smoothing": 0.05,
+      "select_metric": "overall",
       "clip": 1.0,
       "emb_std": 0.1,
       "w_std": 0.5,
-      "patience": 10,
+      "patience": 8,
       "stop_if_perfect": false,
-      "tag": "exp6_vocab5000",
-      "export": false,
+      "tag": "final",
+      "data_tag": "noweibo",
+      "export": true,
       "skip_training": false
     },
     "best_seed": 45,
     "results": [
       {
         "seed": 41,
-        "best_val_acc": 0.7586872586872587,
-        "best_epoch": 2,
-        "epochs_run": 12,
-        "elapsed_sec": 2.9
+        "best_val_acc": 0.7924710424710425,
+        "best_epoch": 15,
+        "best_val_metrics": {
+          "overall": 0.7924710424710425,
+          "english": 0.7821100917431193,
+          "chnsenticorp": 0.8
+        },
+        "epochs_run": 23,
+        "elapsed_sec": 17.2
       },
       {
         "seed": 42,
-        "best_val_acc": 0.7668918918918919,
-        "best_epoch": 9,
-        "epochs_run": 19,
-        "elapsed_sec": 4.4
+        "best_val_acc": 0.790057915057915,
+        "best_epoch": 14,
+        "best_val_metrics": {
+          "overall": 0.790057915057915,
+          "english": 0.783256880733945,
+          "chnsenticorp": 0.795
+        },
+        "epochs_run": 22,
+        "elapsed_sec": 16.9
       },
       {
         "seed": 43,
-        "best_val_acc": 0.7760617760617761,
-        "best_epoch": 7,
-        "epochs_run": 17,
-        "elapsed_sec": 4.0
+        "best_val_acc": 0.8035714285714286,
+        "best_epoch": 20,
+        "best_val_metrics": {
+          "overall": 0.8035714285714286,
+          "english": 0.7889908256880734,
+          "chnsenticorp": 0.8141666666666667
+        },
+        "epochs_run": 28,
+        "elapsed_sec": 21.3
       },
       {
         "seed": 44,
-        "best_val_acc": 0.7625482625482626,
-        "best_epoch": 12,
-        "epochs_run": 22,
-        "elapsed_sec": 5.2
+        "best_val_acc": 0.7813706563706564,
+        "best_epoch": 18,
+        "best_val_metrics": {
+          "overall": 0.7813706563706564,
+          "english": 0.7958715596330275,
+          "chnsenticorp": 0.7708333333333334
+        },
+        "epochs_run": 26,
+        "elapsed_sec": 21.8
       },
       {
         "seed": 45,
-        "best_val_acc": 0.7876447876447876,
-        "best_epoch": 5,
-        "epochs_run": 15,
-        "elapsed_sec": 3.6
+        "best_val_acc": 0.8064671814671814,
+        "best_epoch": 23,
+        "best_val_metrics": {
+          "overall": 0.8064671814671814,
+          "english": 0.7935779816513762,
+          "chnsenticorp": 0.8158333333333333
+        },
+        "epochs_run": 31,
+        "elapsed_sec": 24.5
       }
     ],
-    "best_val_acc": 0.7876447876447876,
-    "best_epoch": 5
+    "best_val_acc": 0.8064671814671814,
+    "best_epoch": 23
   },
   "rounding": "half-up to 2 decimals",
   "test_accuracy_raw_weights": {
-    "accuracy": 0.8238993710691824,
-    "correct": 2489,
+    "accuracy": 0.8464084740152268,
+    "correct": 2557,
     "total": 3021,
     "english": {
-      "accuracy": 0.8660076880834706,
-      "correct": 1577,
+      "accuracy": 0.8747940691927513,
+      "correct": 1593,
       "total": 1821
     },
     "chinese": {
-      "accuracy": 0.76,
-      "correct": 912,
+      "accuracy": 0.8033333333333333,
+      "correct": 964,
+      "total": 1200
+    },
+    "chnsenticorp": {
+      "accuracy": 0.8033333333333333,
+      "correct": 964,
       "total": 1200
     }
   },
   "test_accuracy_rounded_weights": {
-    "accuracy": 0.8272095332671301,
-    "correct": 2499,
+    "accuracy": 0.8421052631578947,
+    "correct": 2544,
     "total": 3021,
     "english": {
-      "accuracy": 0.8682042833607908,
-      "correct": 1581,
+      "accuracy": 0.8693025809994509,
+      "correct": 1583,
       "total": 1821
     },
     "chinese": {
-      "accuracy": 0.765,
-      "correct": 918,
+      "accuracy": 0.8008333333333333,
+      "correct": 961,
+      "total": 1200
+    },
+    "chnsenticorp": {
+      "accuracy": 0.8008333333333333,
+      "correct": 961,
       "total": 1200
     }
   },
   "validation_accuracy_rounded_weights": {
-    "accuracy": 0.7837837837837838,
-    "correct": 1624,
+    "accuracy": 0.805984555984556,
+    "correct": 1670,
     "total": 2072,
     "english": {
-      "accuracy": 0.7649082568807339,
-      "correct": 667,
+      "accuracy": 0.7970183486238532,
+      "correct": 695,
       "total": 872
     },
     "chinese": {
-      "accuracy": 0.7975,
-      "correct": 957,
+      "accuracy": 0.8125,
+      "correct": 975,
+      "total": 1200
+    },
+    "chnsenticorp": {
+      "accuracy": 0.8125,
+      "correct": 975,
       "total": 1200
     }
+  },
+  "sizes": {
+    "train": 75128,
+    "validation": 2072,
+    "test": 3021
   },
   "baseline": {
     "majority_class": "positive",
@@ -123,11 +172,13 @@
   "split": {
     "dataset": {
       "english": "stanfordnlp/sst2 (Hugging Face)",
-      "chinese": "lansinuote/ChnSentiCorp (Hugging Face)",
-      "note": "SST-2 official test has no public labels (all -1); the English test is a stratified holdout from the official train split, fixed seed, never used for training or tuning."
+      "chinese": "lansinuote/ChnSentiCorp",
+      "note": "SST-2 official test has no public labels (all -1); the English test is a stratified holdout from the official train split, fixed seed, never used for training or tuning. weibo_senti_100k was cleaned (conflicting duplicate labels dropped) and split into train + validation; the original 3,021 test set is unchanged for comparison."
     },
-    "max_tokens": 20,
-    "vocab_size": 4001,
+    "max_tokens": 60,
+    "vocab_size": 5001,
+    "vocab_mode": "raw",
+    "weibo_used": false,
     "unk_id": 0,
     "split_seed": 20261218,
     "sizes": {
@@ -182,10 +233,11 @@
       }
     },
     "english_holdout_from_sst2_train": 1821,
-    "vocab_token_coverage_train": 0.9259132732348202,
+    "weibo_val_size": 2000,
+    "vocab_token_coverage_train": 0.9410569518419554,
     "length_stats": {
       "train": {
-        "mean": 10.487860717708445,
+        "mean": 15.535020232137153,
         "median": 9.0
       }
     }
@@ -201,7 +253,7 @@
         "China",
         "!"
       ],
-      "score": 2.723378,
+      "score": 2.633092,
       "prediction": "积极",
       "oov_tokens": []
     },
@@ -214,7 +266,7 @@
         "great",
         "!"
       ],
-      "score": 2.09224,
+      "score": 1.98845,
       "prediction": "积极",
       "oov_tokens": []
     },
@@ -226,7 +278,7 @@
         "terrible",
         "."
       ],
-      "score": -2.241566,
+      "score": -2.345338,
       "prediction": "消极",
       "oov_tokens": []
     },
@@ -240,7 +292,7 @@
         "it",
         "."
       ],
-      "score": -2.306402,
+      "score": -2.216909,
       "prediction": "消极",
       "oov_tokens": []
     },
@@ -254,8 +306,8 @@
         "开",
         "心"
       ],
-      "score": -0.038043,
-      "prediction": "消极",
+      "score": 2.498673,
+      "prediction": "积极",
       "oov_tokens": []
     },
     {
@@ -269,7 +321,7 @@
         "差",
         "了"
       ],
-      "score": -2.723326,
+      "score": -2.52187,
       "prediction": "消极",
       "oov_tokens": []
     },
@@ -287,7 +339,7 @@
         "会",
         "来"
       ],
-      "score": 2.527757,
+      "score": 2.670064,
       "prediction": "积极",
       "oov_tokens": []
     },
@@ -302,7 +354,7 @@
         "用",
         "。"
       ],
-      "score": -1.644108,
+      "score": -1.675968,
       "prediction": "消极",
       "oov_tokens": []
     }

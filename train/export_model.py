@@ -24,9 +24,11 @@ from train import accuracy, forward, round_params  # noqa: E402
 
 def _load(state_path: Path):
     state = json.loads(state_path.read_text())
-    vocab_size = state["args"]["vocab_size"]
-    z = np.load(DATA / f"prepared_{vocab_size}.npz")
-    vocab_list = json.loads((DATA / f"vocab_{vocab_size}.json").read_text())
+    args = state["args"]
+    vocab_size = args["vocab_size"]
+    suffix = f"_{args['data_tag']}" if args.get("data_tag") else ""
+    z = np.load(DATA / f"prepared_{vocab_size}{suffix}.npz")
+    vocab_list = json.loads((DATA / f"vocab_{vocab_size}{suffix}.json").read_text())
     return state, z, vocab_list
 
 
@@ -36,8 +38,8 @@ def _evaluate(params, ids, lengths, labels, dataset=None):
     acc = float(np.mean(pred == labels))
     result = {"accuracy": acc, "correct": int((pred == labels).sum()), "total": int(len(labels))}
     if dataset is not None:
-        for name, flag in (("english", 0), ("chinese", 1)):
-            m = dataset == flag
+        for name, m in (("english", dataset == 0), ("chinese", dataset != 0),
+                        ("chnsenticorp", dataset == 1), ("weibo", dataset == 2)):
             if m.any():
                 result[name] = {"accuracy": float(np.mean(pred[m] == labels[m])),
                                 "correct": int((pred[m] == labels[m]).sum()), "total": int(m.sum())}
@@ -94,6 +96,8 @@ def export_model(best_path: Path, state_path: Path, vocab_size: int = 4000, tag:
 
     n_params = int(E2.size + Wxh2.size + Whh2.size + bh2.size)
     split_meta = json.loads((DATA / "split_meta.json").read_text())
+    sizes = {"train": int(len(z["train_labels"])), "validation": int(len(z["val_labels"])),
+             "test": int(len(z["test_labels"]))}
 
     # 8 个指定句子的预测（用四舍五入后的参数和网页同一分词规则）
     sample_sentences = [
@@ -130,13 +134,17 @@ def export_model(best_path: Path, state_path: Path, vocab_size: int = 4000, tag:
         "testTotal": test_rounded["total"],
         "baselineAccuracy": round(baseline_acc, 6),
         "baselineMajority": majority,
-        "trainSize": split_meta["sizes"]["train"],
-        "validationSize": split_meta["sizes"]["validation"],
-        "testSize": split_meta["sizes"]["test"],
-        "datasetLabel": "SST-2（英文）+ ChnSentiCorp（中文）",
+        "trainSize": sizes["train"],
+        "validationSize": sizes["validation"],
+        "testSize": sizes["test"],
+        "datasetLabel": ("SST-2（英文）+ ChnSentiCorp（中文）" if not split_meta.get("weibo_used")
+                         else "SST-2（英文）+ ChnSentiCorp + weibo_senti_100k（中文）"),
         "datasetNote": "公开情感数据集，train/validation/test 固定划分；测试集不参与训练与调参",
         "disclaimer": "模型很小，对反讽、否定、长句等情况可能出错。",
-        "trainCommand": "python3 train/train.py --seeds 1 2 3 4 5 --epochs 40 --tag final --export",
+        "maxTokens": MAX_TOKENS,
+        "trainCommand": "python3 train/data.py --vocab-size 5000 --vocab-mode raw --exclude-weibo && "
+                        "python3 train/train.py --vocab-size 5000 --data-tag noweibo --seeds 41 42 43 44 45 "
+                        "--epochs 40 --lr 0.005 --dropout 0.1 --label-smoothing 0.05 --tag final --export",
         "rounding": "所有权重与词向量四舍五入到 2 位小数后固定；刷新页面不再改变参数。",
         "seed": int(dp["seed"]) if "seed" in dp else None,
         "bestValAccuracy": round(float(dp["val_acc"]), 6) if "val_acc" in dp else None,
@@ -162,6 +170,7 @@ def export_model(best_path: Path, state_path: Path, vocab_size: int = 4000, tag:
         "test_accuracy_raw_weights": test_raw,
         "test_accuracy_rounded_weights": test_rounded,
         "validation_accuracy_rounded_weights": val_rounded,
+        "sizes": sizes,
         "baseline": {"majority_class": majority, "accuracy": baseline_acc,
                      "positive": pos, "negative": neg, "total": int(len(test_labels))},
         "n_params": n_params,

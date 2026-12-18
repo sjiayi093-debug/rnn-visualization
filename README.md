@@ -49,13 +49,13 @@ h(t) = tanh(Wxh · x(t) + Whh · h(t-1) + bh)
 * 重置：返回初始状态（不改变参数）。
 * 时间步进度：跟踪整个计算过程。
 * 快捷键：→ 下一步、空格 自动播放 / 暂停、R 重置。
-* 支持任意输入（中文按单字、英文单词、数字串、标点、emoji 各自成 token），最多 20 个 token。
+* 支持任意输入（中文按单字、英文单词、数字串、标点、emoji 各自成 token），最多 60 个 token。
 
 5. 输出结果展示
 
-默认输入句子是 “I love you, China!”，也可以输入任意中英文、数字、标点或 emoji；确认后整个时间步展开图会按输入的 token 重新生成（最多 20 个 token）。
+默认输入句子是 “I love you, China!”，也可以输入任意中英文、数字、标点或 emoji；确认后整个时间步展开图会按输入的 token 重新生成（最多 60 个 token）。
 
-观察模型在不同时间步中的状态变化，以及最终的积极或消极二分类结果。当前模型为 3 维 RNN，在测试集上准确率 82.7%（多数类基线 53.8%）。
+观察模型在不同时间步中的状态变化，以及最终的积极或消极二分类结果。当前模型为 3 维 RNN，在测试集上准确率 84.21%（2,544 / 3,021；多数类基线 53.8%）。
 
 🧠 RNN 工作原理
 
@@ -118,9 +118,9 @@ rnn-visualization/
 └── train/                             # 离线训练与验证脚本（不进入网页）
     ├── tokenizer.py                   # 与网页 JS 相同规则的 Python 分词实现
     ├── tokenize_parity.py / tokenize_parity.mjs  # Python / JS 分词逐 token 对照测试
-    ├── download_data.py               # 下载 SST-2 + ChnSentiCorp 的公开 parquet
+    ├── download_data.py               # 下载 SST-2 / ChnSentiCorp / weibo_senti_100k 的公开 parquet
     ├── data.py                        # 划分 train/val/test、建词表、编码
-    ├── train.py                       # NumPy 手写 3 维 RNN（BPTT + Adam + 早停）
+    ├── train.py                       # NumPy 手写 3 维 RNN（BPTT + Adam + 早停 + dropout + label smoothing）
     ├── export_model.py                # 四舍五入、重新评估测试集、导出 model.json
     ├── e2e_test.mjs                   # 真实 Chrome 端到端测试
     └── training_report.json           # 本次训练/测试/样例预测的完整记录
@@ -133,31 +133,38 @@ h(t) = tanh(Wxh · x(t) + Whh · h(t-1) + bh),  h0 = [0,0,0]
 score = h0 + h1 + h2,  score ≥ 0 → 积极，否则 → 消极
 
 * 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集，混合训练。
+  额外尝试过补充中文 weibo_senti_100k（清洗后约 11.7 万条）以及平衡词表；验证集没有提升，最终模型未并入 weibo。
 * 划分：训练集 75,128 / 验证集 2,072 / 测试集 3,021 条（测试集全程不参与训练与调参）。
   注：SST-2 官方 test 标签未公开（全部为 -1），所以英文测试集是从 SST-2 官方 train 中
   用固定随机种子分层留出的 1,821 条；中文测试集为 ChnSentiCorp 官方 test 的 1,200 条。
 * 词表：训练集最高频的 5,000 个 token + <UNK>；网页遇到词表外 token 使用 <UNK> 向量并标注。
 * 词向量 3 维、隐藏状态 3 维；Wxh 3×3、Whh 3×3、bh 3 维，共 15,024 个可训练参数。
-* 训练：NumPy 手写 BPTT，Adam，梯度裁剪 1.0，按验证集准确率早停，多个随机种子选验证集最优。
-* 测试集准确率（用四舍五入到 2 位小数的权重评估）：82.7%（2,499 / 3,021）；
-  总是预测多数类的基线：53.8%。
-* 网页输入最多 20 个 token（超出截断并提示），与训练/评估时的输入长度一致。
+* 训练：NumPy 手写 BPTT，Adam，梯度裁剪 1.0，按验证集准确率早停，多个随机种子（41–45）选验证集最优；
+  最终配置使用 embedding dropout 0.1 + label smoothing 0.05。
+* 测试集准确率（用四舍五入到 2 位小数的权重评估）：**84.21%**（2,544 / 3,021），上一版为 82.72%；
+  多数类基线 53.8%。分语言：英文 86.93%，中文 80.08%。
+* 网页输入最多 60 个 token（超出截断并提示），与训练/评估时的输入长度一致（上一版为 20）。
 
-模型很小，对反讽、否定、长句等情况可能出错。完整指标、种子与 8 句样例预测见 train/training_report.json。
+本轮调参（验证集最佳）：20 token 基线 78.76% → 60 token 78.96% → 60 token + dropout 0.1 79.68% →
+60 token + dropout 0.1 + label smoothing 0.05 **80.65%**（最终，测试集 84.21%）。
+补充 weibo_senti_100k 的几组对照验证集反而更低（约 77.8%–78.7%），因此没有并入最终模型。
+
+模型很小，对反讽、否定、长句等情况可能出错。完整指标、种子与 8 句样例预测见 train/training_report.json
+（8 句样例本次全部与人工判断一致）。
 
 📈 重新训练 / 更新 model.json
 
 在项目根目录执行：
 
     python3 train/download_data.py
-    python3 train/data.py --vocab-size 5000
-    python3 train/train.py --vocab-size 5000 --seeds 41 42 43 44 45 --epochs 40 --lr 0.005 --tag exp6_vocab5000 --export
+    python3 train/data.py --vocab-size 5000 --vocab-mode raw --exclude-weibo
+    python3 train/train.py --vocab-size 5000 --data-tag noweibo --seeds 41 42 43 44 45 --epochs 40 --lr 0.005 --dropout 0.1 --label-smoothing 0.05 --tag final --export
 
 说明：
 
 * 依赖 Python 3（numpy、pandas、pyarrow、requests、regex）。
 * train.py 训练结束后会把验证集最优的权重四舍五入到 2 位小数、用四舍五入后的权重重新在测试集评估，并覆盖仓库根目录的 model.json；同时更新 train/training_report.json。
-* 只想从已保存的最好参数重新导出：python3 train/export_model.py --tag exp6_vocab5000
+* 只想从已保存的最好参数重新导出：python3 train/export_model.py --tag final
 * 验证分词一致性（Python 与网页 JS 必须逐 token 相同）：python3 train/tokenize_parity.py --all
 * 真实 Chrome 端到端测试（需在 chrome://inspect/#remote-debugging 开启远程调试）：node train/e2e_test.mjs
 

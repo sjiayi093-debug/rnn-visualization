@@ -1,8 +1,9 @@
 """下载公开情感数据集（Hugging Face 的 parquet 转换导出）。
 
-来源:
+  来源:
   - stanfordnlp/sst2（英文 SST-2）: train / validation / test
   - lansinuote/ChnSentiCorp（中文 ChnSentiCorp）: train / validation / test
+  - dirtycomputer/weibo_senti_100k（中文 weibo_senti_100k）: train
 
 注意: stanfordnlp/sst2 的官方 test 标签全部为 -1（未公开），
 data.py 不会使用它作为准确率评估集，而是从官方 train 中分层留出一部分作为英文测试集。
@@ -25,6 +26,7 @@ URLS = {
     "chnsenticorp_train.parquet": "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
     "chnsenticorp_validation.parquet": "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet",
     "chnsenticorp_test.parquet": "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/test/0000.parquet",
+    "weibo_senti_100k_train.parquet": "https://huggingface.co/datasets/dirtycomputer/weibo_senti_100k/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
 }
 
 

@@ -14,6 +14,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const MODEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'model.json'), 'utf8'));
 const META = MODEL.meta;
+const REPORT = JSON.parse(fs.readFileSync(path.join(HERE, 'training_report.json'), 'utf8'));
+const SAMPLE = Object.fromEntries(REPORT.sample_predictions.map((p) => [p.sentence, p]));
 const P_EXPR = 'app._container._vnode.component.proxy';
 const READY_EXPR = 'typeof app !== "undefined" && app._container && app._container._vnode && app._container._vnode.component && app._container._vnode.component.proxy && (app._container._vnode.component.proxy.modelReady || app._container._vnode.component.proxy.modelError)';
 
@@ -217,7 +219,8 @@ async function main() {
   })()`);
   console.log('default step result:', JSON.stringify(defaultSteps));
   check('6 步点击后 maxStep=6 且 done', defaultSteps.seq.every((x,i)=>x.maxStep===i+1) && defaultSteps.done);
-  check('默认句最终分数 ' + defaultSteps.finalScore.toFixed(2) + ' / ' + defaultSteps.finalPred, defaultSteps.finalPred === '积极' && Math.abs(defaultSteps.finalScore - 2.724493) < 0.01);
+  const defSample = SAMPLE['I love you, China!'];
+  check('默认句最终分数 ' + defaultSteps.finalScore.toFixed(2) + ' / ' + defaultSteps.finalPred, defaultSteps.finalPred === defSample.prediction && Math.abs(defaultSteps.finalScore - defSample.score) < 0.01);
   check('DOM 显示 score = ' + defaultSteps.finalScore.toFixed(2), defaultSteps.bodyText);
   check('完成后下一步按钮禁用', defaultSteps.doneDisable === true);
 
@@ -257,7 +260,7 @@ async function main() {
     ['This movie is great!', '积极'],
     ['This is terrible.', '消极'],
     ['I do not like it.', '消极'],
-    ['我今天很开心', '消极'],
+    ['我今天很开心', '积极'],
     ['这个产品太差了', '消极'],
     ['服务很好,下次还会来', '积极'],
     ['一点都不好用。', '消极'],
@@ -275,7 +278,9 @@ async function main() {
   check('8 句都完成时间步（done）并给出最终分数', sampleOut.every(x=>x.done && typeof x.score==='number'));
   check('8 句的 token 数与页面 total 一致', sampleOut.every(x=>x.total===JSON.parse(x.tokensStr).length));
   check('8 句的显示预测与 score 符号一致', sampleOut.every(x=>(x.score>=0?'积极':'消极')===x.pred));
-  check('8 句中 "我今天很开心" 预测为错误(消极)，如实记录', sampleOut[4].pred==='消极', `score ${sampleOut[4].score.toFixed(2)}`);
+  check('8 句预测与离线导出的 prediction 一致', sampleOut.every(x => x.pred === SAMPLE[x.sentence].prediction));
+  const correctCount = sampleOut.filter((x, i) => x.pred === sentences[i][1]).length;
+  check('8 句实测与人工标签一致（' + correctCount + '/8）', correctCount === 8, sampleOut.map(x => x.pred).join(','));
 
   console.log('\n=== 4. 重复词 / 大小写归一 / 跨句向量复用 ===');
   const vec = await page.ev(`(async()=>{ const p=${P};
@@ -388,19 +393,21 @@ async function main() {
   check('空输入给出提示且不改变当前结果', emptyTest.err1.includes('不能为空或全空白') && emptyTest.msg1.includes('请输入至少一个有效字符') && emptyTest.state1.maxStep===emptyTest.before.maxStep);
   check('全空白输入同样给出提示', emptyTest.err2.includes('不能为空或全空白'));
 
-  console.log('\n=== 8. 超过 20 token 的长句 ===');
+  console.log('\n=== 8. 超过 60 token 的长句 ===');
   await browser.send('Target.activateTarget', { targetId: page.targetId });
   await page.send('Page.bringToFront');
   await sleep(200);
   console.log('long-test visibility:', await page.ev('document.visibilityState'));
-  const longStr = 'a b c d e f g h i j k l m n o p q r s t u v'; // 22 tokens
+  const MAXT = Number(META.maxTokens || 60);
+  const stepTarget = 40;
+  const longStr = Array.from({ length: MAXT + 2 }, (_, i) => String.fromCharCode(97 + (i % 26))).join(' '); // 62 tokens
   const longTest = await page.ev(`(async()=>{ await ${setInputAndConfirm}('${longStr}'); const p=${P}; await Vue.nextTick();
     const tl=document.querySelector('.timeline');
     const beforeScroll={sw:tl.scrollWidth,cw:tl.clientWidth,overflow:getComputedStyle(tl).overflowX};
     const nodes=[...document.querySelectorAll('.tl-node')].map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
     const pageOverflow=document.documentElement.scrollWidth>window.innerWidth+1;
-    // 到第 14 步
-    for(let i=0;i<14;i++){document.querySelector('button[aria-label="下一步"]').click(); await Vue.nextTick();}
+    // 到第 40 步
+    for(let i=0;i<${stepTarget};i++){document.querySelector('button[aria-label="下一步"]').click(); await Vue.nextTick();}
     await new Promise(r=>setTimeout(r,1500));
     const on=document.querySelector('.tl-node.on'); const cr=tl.getBoundingClientRect(); const rr=on.getBoundingClientRect();
     const vis={left:rr.left>=cr.left-1,right:rr.right<=cr.right+1,top:rr.top>=cr.top-1,bottom:rr.bottom<=cr.bottom+1,scrollLeft:tl.scrollLeft,text:on.innerText.split('\\n').slice(0,3).join(' ')};
@@ -409,8 +416,8 @@ async function main() {
       visibility:document.visibilityState};})()`);
   console.log(JSON.stringify({n:longTest.n, notice:longTest.notice, scroll:longTest.beforeScroll, vis:longTest.vis, pageOverflow:longTest.pageOverflow, visibility:longTest.visibility}));
   const longTokens = JSON.parse(longTest.tokensStr);
-  check('22 token 截断为 20 并提示', longTest.n===20 && longTokens.length===20 && longTest.notice.includes('20') && longTest.notice.includes('22'), longTest.notice);
-  check('词向量表与时间轴节点随 20 token 更新', longTest.embRows===20 && longTest.timelineNodes===22, `${longTest.embRows}/${longTest.timelineNodes}`);
+  check(`${MAXT+2} token 截断为 ${MAXT} 并提示`, longTest.n===MAXT && longTokens.length===MAXT && longTest.notice.includes(String(MAXT)) && longTest.notice.includes(String(MAXT+2)), longTest.notice);
+  check('词向量表与时间轴节点随 ' + MAXT + ' token 更新', longTest.embRows===MAXT && longTest.timelineNodes===MAXT+2, `${longTest.embRows}/${longTest.timelineNodes}`);
   check('隐藏状态时间轴可横向滚动 (scrollWidth>clientWidth)', longTest.beforeScroll.sw>longTest.beforeScroll.cw, JSON.stringify(longTest.beforeScroll));
   check('整页没有横向溢出', longTest.pageOverflow===false);
   let overlaps=0;
@@ -418,13 +425,13 @@ async function main() {
     const a=longTest.nodes[i], b=longTest.nodes[j];
     if (a.x < b.x+b.w-1 && a.x+a.w > b.x+1 && a.y < b.y+b.h-1 && a.y+a.h > b.y+1) overlaps++;
   }
-  check('20 个时间步节点互不重叠', overlaps===0, 'overlaps='+overlaps);
-  check('第 14 步节点自动滚入可见区域', longTest.vis.left && longTest.vis.right && longTest.vis.scrollLeft>0, JSON.stringify(longTest.vis));
+  check(MAXT + ' 个时间步节点互不重叠', overlaps===0, 'overlaps='+overlaps);
+  check('第 ' + stepTarget + ' 步节点自动滚入可见区域', longTest.vis.left && longTest.vis.right && longTest.vis.scrollLeft>0, JSON.stringify(longTest.vis));
   await browser.send('Target.activateTarget', { targetId: page.targetId });
   await page.send('Page.bringToFront');
   await sleep(200);
   const resetPhase = await page.ev(`(async()=>{ const p=${P}; document.querySelector('button[aria-label="重置"]').click(); await Vue.nextTick();
-    await new Promise(r=>setTimeout(r,1200));
+    for (let i=0;i<100;i++) { if (document.querySelector('.timeline').scrollLeft<=1) break; await new Promise(r=>setTimeout(r,100)); }
     return {maxStep:p.maxStep, view:p.view, scrollLeft:document.querySelector('.timeline').scrollLeft, visibility:document.visibilityState}; })()`);
   console.log('reset phase:', JSON.stringify(resetPhase));
   check('重置后时间轴滚动回最左（t=0）', resetPhase.maxStep===0 && resetPhase.scrollLeft<=1, JSON.stringify(resetPhase));

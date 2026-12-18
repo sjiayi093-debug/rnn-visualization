@@ -27,14 +27,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DATA = HERE / "data"
 RUNS = HERE / "runs"
-MAX_TOKENS = 20
 
 
 # --------------------------------------------------------------------------
 # 数据
 # --------------------------------------------------------------------------
-def load_prepared(vocab_size: int):
-    z = np.load(DATA / f"prepared_{vocab_size}.npz")
+def load_prepared(vocab_size: int, data_tag: str = ""):
+    name = f"prepared_{vocab_size}" + (f"_{data_tag}" if data_tag else "") + ".npz"
+    z = np.load(DATA / name)
     out = {}
     for split in ("train", "val", "test"):
         out[split] = {
@@ -57,11 +57,17 @@ def init_params(vocab_size: int, rng: np.random.Generator, emb_std: float, w_std
     return [E, Wxh, Whh, bh]
 
 
-def forward(params, ids, lengths=None):
+def forward(params, ids, lengths=None, rng=None, dropout=0.0):
     """返回 (scores, cache)。cache 用于反向传播；也用于无梯度评估。"""
     E, Wxh, Whh, bh = params
     B, T = ids.shape
     x = E[ids]  # (B,T,3)
+    drop_mask = None
+    if dropout > 0.0 and rng is not None:
+        keep = 1.0 - dropout
+        # embedding dropout（元素级、inverted dropout）；只在训练时启用
+        drop_mask = (rng.random(x.shape) < keep).astype(np.float64) / keep
+        x = x * drop_mask
     if lengths is None:
         lengths = np.full(B, T, dtype=np.int32)
     mask = np.arange(T)[None, :] < lengths[:, None]
@@ -75,7 +81,7 @@ def forward(params, ids, lengths=None):
         h = np.where(mask[:, t, None], h_new, h)
         hs[:, t] = h
     scores = hs[:, T - 1].sum(axis=1)
-    return scores, (x, hs, hprev, mask)
+    return scores, (x, hs, hprev, mask, drop_mask)
 
 
 def sigmoid(x):
@@ -93,10 +99,12 @@ def bce_loss(scores, labels):
     return float(np.mean(np.logaddexp(0.0, scores) - labels * scores))
 
 
-def loss_and_grads(params, ids, lengths, labels):
+def loss_and_grads(params, ids, lengths, labels, rng=None, dropout=0.0, label_smoothing=0.0):
     E, Wxh, Whh, bh = params
     B, T = ids.shape
-    scores, (x, hs, hprev, mask) = forward(params, ids, lengths)
+    scores, (x, hs, hprev, mask, drop_mask) = forward(params, ids, lengths, rng=rng, dropout=dropout)
+    if label_smoothing > 0.0:
+        labels = labels * (1.0 - label_smoothing) + 0.5 * label_smoothing
     loss = bce_loss(scores, labels)
 
     # dL/dscore: sigmoid(score) - label, 平均到 batch
@@ -115,6 +123,8 @@ def loss_and_grads(params, ids, lengths, labels):
         dWhh += dz.T @ hprev[:, t]
         dbh += dz.sum(axis=0)
         dx = dz @ Wxh
+        if drop_mask is not None:
+            dx *= drop_mask[:, t]
         np.add.at(dE, ids[:, t], dx)
         dh = np.where(active[:, None], dz @ Whh, dh)
 
@@ -126,6 +136,21 @@ def accuracy(params, ids, lengths, labels):
     scores, _ = forward(params, ids, lengths)
     pred = (scores >= 0).astype(np.int64)
     return float(np.mean(pred == labels)), scores
+
+
+def accuracy_breakdown(params, ids, lengths, labels, dataset):
+    """整体验证集及各数据来源的准确率（用于判断中英文分别有没有变好）。"""
+    scores, _ = forward(params, ids, lengths)
+    pred = (scores >= 0).astype(np.int64)
+    out = {"overall": float(np.mean(pred == labels))}
+    for idx, name in [(0, "english"), (1, "chnsenticorp"), (2, "weibo")]:
+        m = dataset == idx
+        if m.any():
+            out[name] = float(np.mean(pred[m] == labels[m]))
+    m = dataset != 2
+    if m.any() and not np.all(m):
+        out["legacy"] = float(np.mean(pred[m] == labels[m]))
+    return out
 
 
 def flatten_pack(params):
@@ -208,27 +233,34 @@ def train_one_seed(data, args, seed, out_dir: Path):
             ids = train["ids"][idx]
             lengths = train["lengths"][idx]
             labels = train["labels"][idx].astype(np.float64)
-            loss, grads = loss_and_grads(params, ids, lengths, labels)
+            loss, grads = loss_and_grads(params, ids, lengths, labels, rng=rng,
+                                          dropout=args.dropout, label_smoothing=args.label_smoothing)
             clip_global_norm(grads, args.clip)
             opt.update(params, grads, lr=lr_epoch)
             total_loss += loss
             nb += 1
 
-        val_acc, _ = accuracy(params, val["ids"], val["lengths"], val["labels"])
+        val_metrics = accuracy_breakdown(params, val["ids"], val["lengths"], val["labels"], val["dataset"])
+        val_acc = val_metrics["overall"]
+        select_acc = val_metrics.get(args.select_metric, val_acc)
         train_acc, _ = accuracy(params, train["ids"][:5000], train["lengths"][:5000],
                                  train["labels"][:5000])
         history.append({"epoch": epoch, "train_loss": total_loss / nb, "val_acc": val_acc,
+                        "val_select": select_acc, "val_breakdown": val_metrics,
                         "train_acc_subset": train_acc, "lr": lr_epoch,
                         "elapsed": round(time.time() - t0, 1)})
         marker = ""
-        if val_acc > best["val_acc"]:
-            best = {"val_acc": val_acc, "epoch": epoch, "params": [p.copy() for p in params]}
+        if select_acc > best["val_acc"]:
+            best = {"val_acc": select_acc, "val_metrics": val_metrics,
+                    "epoch": epoch, "params": [p.copy() for p in params]}
             epochs_without_improve = 0
             marker = " *best*"
         else:
             epochs_without_improve += 1
+        by = " ".join(f"{k}={v:.3f}" for k, v in val_metrics.items() if k != "overall")
         print(f"[seed {seed}] epoch {epoch:2d} loss {total_loss / nb:.4f} "
-              f"val_acc {val_acc:.4f} train_acc {train_acc:.3f}{marker}", flush=True)
+              f"val_acc {val_acc:.4f} [select {args.select_metric}={select_acc:.4f}; {by}] "
+              f"train_acc {train_acc:.3f}{marker}", flush=True)
 
         if epochs_without_improve >= args.patience:
             print(f"[seed {seed}] early stop at epoch {epoch} (best epoch {best['epoch']}, "
@@ -245,6 +277,7 @@ def train_one_seed(data, args, seed, out_dir: Path):
     (seed_dir / "history.json").write_text(json.dumps(history, ensure_ascii=False, indent=1), encoding="utf-8")
 
     return {"seed": seed, "best_val_acc": best["val_acc"], "best_epoch": best["epoch"],
+            "best_val_metrics": best.get("val_metrics", {}),
             "epochs_run": len(history), "elapsed_sec": round(time.time() - t0, 1),
             "best_params": best["params"]}
 
@@ -271,18 +304,23 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=0.01)
     ap.add_argument("--lr-schedule", choices=["constant", "cosine"], default="cosine")
     ap.add_argument("--weight-decay", type=float, default=0.0)
+    ap.add_argument("--dropout", type=float, default=0.0, help="embedding dropout 概率（训练时）")
+    ap.add_argument("--label-smoothing", type=float, default=0.0)
+    ap.add_argument("--select-metric", choices=["overall", "legacy", "english", "chnsenticorp", "weibo"],
+                    default="overall", help="按哪个验证指标选择最佳 epoch / 种子")
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--emb-std", type=float, default=0.1)
     ap.add_argument("--w-std", type=float, default=0.5)
     ap.add_argument("--patience", type=int, default=8)
     ap.add_argument("--stop-if-perfect", action="store_true")
     ap.add_argument("--tag", type=str, default="exp")
+    ap.add_argument("--data-tag", type=str, default="", help="备用数据文件后缀，如 noweibo")
     ap.add_argument("--export", action="store_true", help="把验证集最优模型的四舍五入权重写入 model.json")
     ap.add_argument("--skip-training", action="store_true",
                     help="不训练，直接用已有 runs/<tag>/final_state.json 导出")
     args = ap.parse_args()
 
-    data = load_prepared(args.vocab_size)
+    data = load_prepared(args.vocab_size, args.data_tag)
     data["vocab_size"] = args.vocab_size + 1  # prepared_<N> 有 <UNK> + N 个词
 
     out_dir = RUNS / args.tag
