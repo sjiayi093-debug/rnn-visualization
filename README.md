@@ -6,6 +6,8 @@ Recurrent Neural Network · Unrolled Over Time
 
 本项目旨在通过动态交互、逐步计算和可视化图解，帮助学习者直观理解 RNN 的基本工作原理，包括输入向量、隐藏状态传递、权重矩阵计算以及输出分类过程。
 
+![RNN 时间步展开可视化](assets/preview.png)
+
 🌐 在线体验
 
 Live Demo：
@@ -50,6 +52,8 @@ h(t) = tanh(Wxh · x(t) + Whh · h(t-1) + bh)
 * 时间步进度：跟踪整个计算过程。
 * 快捷键：→ 下一步、空格 自动播放 / 暂停、R 重置。
 * 支持任意输入（中文按单字、英文单词、数字串、标点、emoji 各自成 token），最多 60 个 token。
+* 「先认符号」：用大白话解释 x_t、h_{t-1}、Wxh、Whh、bh、h_t、score。
+* 隐藏状态传递说明：每一步动态解释 h_prev → Whh → v → +u+bh → z → tanh → h_t。
 
 5. 输出结果展示
 
@@ -113,6 +117,8 @@ rnn-visualization/
 ├── RNN.html                           # RNN 可视化页面（与 index.html 保持完全一致）
 ├── model.json                         # 训练后的权重、词表与评估指标（页面加载时读取）
 ├── 模型图解.md                         # RNN 模型原理与计算说明
+├── assets/preview.png                 # README 预览截图
+├── interview/                         # 面试/作品集材料（案例、演示、用户测试）
 ├── .gitignore
 ├── README.md
 └── train/                             # 离线训练与验证脚本（不进入网页）
