@@ -179,6 +179,11 @@ score = h0 + h1 + h2,  score ≥ 0 → 积极，否则 → 消极
 
 通过可视化和交互式学习，将抽象的循环神经网络计算过程转化为直观、可操作、易于理解的学习体验。
 
+🧑‍💼 面试 / 作品集材料
+
+一页项目案例、5 分钟演示脚本、高频追问和可直接执行的 15 分钟用户测试方案见
+[interview/README.md](interview/README.md)。（用户测试目前尚未执行。）
+
 ⸻
 
 Project: RNN Visualization
