@@ -76,12 +76,39 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
     margin-bottom: 12px;
   }
+  .top > div:first-child { flex: 1 1 460px; min-width: 0; }
   .sentence {
-    font-size: clamp(17px, 2.4vw, 22px); font-weight: 600;
+    font-size: clamp(16px, 2.2vw, 19px); font-weight: 600;
     color: var(--text);
   }
-  .sentence .q { color: var(--dimmer); font-weight: 500; margin-right: 8px; }
+  .sentence-form {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .sentence .q { color: var(--dimmer); font-weight: 500; white-space: nowrap; }
   .sentence em { font-style: normal; color: var(--accent); }
+  .sentence-input {
+    flex: 1 1 240px; max-width: 440px; min-width: 0;
+    height: 42px; padding: 8px 14px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: oklch(0.18 0.024 268 / 0.85);
+    color: var(--text); font-family: var(--font-sans);
+    font-size: 15px; font-weight: 500;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .sentence-input::placeholder { color: var(--dimmer); font-weight: 400; font-size: 13.5px; }
+  .sentence-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px oklch(0.79 0.145 196 / 0.18);
+  }
+  .btn-sm {
+    min-height: 42px; padding: 8px 20px; font-size: 14px;
+  }
+  .input-msg {
+    margin-top: 8px; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+  }
+  .input-msg.err { color: var(--neg); }
+  .input-msg.warn { color: var(--warn); }
 
   .verdict-card {
     background: var(--card); border: 1px solid var(--line);
@@ -149,13 +176,19 @@
     letter-spacing: 0.02em;
   }
 
+  .emb-list {
+    max-height: 360px; overflow-y: auto; padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.4 0.04 268) transparent;
+  }
   .emb-row {
     display: flex; align-items: center; gap: 10px;
     padding: 5px 2px;
   }
   .emb-row + .emb-row { border-top: 1px dashed oklch(0.4 0.03 268 / 0.5); }
   .emb-token {
-    flex: 0 0 58px; text-align: center;
+    flex: 0 0 auto; min-width: 58px; max-width: 150px;
+    text-align: center; overflow-wrap: anywhere;
     font-weight: 700; font-size: 13px;
     background: oklch(0.79 0.145 196 / 0.12);
     color: var(--accent);
@@ -206,7 +239,7 @@
     scrollbar-color: oklch(0.4 0.04 268) transparent;
   }
   .tl-node {
-    flex: 0 0 auto; min-width: 122px;
+    flex: 0 0 auto; min-width: 122px; max-width: 210px;
     background: oklch(0.19 0.024 268 / 0.85);
     border: 1.5px solid var(--line);
     border-radius: var(--r-md);
@@ -230,7 +263,7 @@
     font-size: 10.5px; letter-spacing: 0.1em; font-weight: 600;
     color: var(--dimmer); text-transform: uppercase;
   }
-  .tl-token { font-size: 16px; font-weight: 800; letter-spacing: 0.01em; }
+  .tl-token { font-size: 16px; font-weight: 800; letter-spacing: 0.01em; overflow-wrap: anywhere; }
   .tl-note { font-size: 11px; color: var(--dimmer); }
   .vec-line { font-size: 11.5px; letter-spacing: -0.01em; white-space: nowrap; }
   .vec-label { color: var(--dim); }
@@ -295,7 +328,7 @@
     border-radius: 12px; padding: 8px 16px;
   }
   .step-badge .t { font-size: 20px; font-weight: 800; }
-  .step-badge .tk { font-size: 18px; font-weight: 800; color: var(--accent); }
+  .step-badge .tk { font-size: 18px; font-weight: 800; color: var(--accent); overflow-wrap: anywhere; }
   .step-head .meta { font-size: 13px; color: var(--dimmer); }
   .back-latest {
     margin-left: auto;
@@ -472,7 +505,21 @@
         <div class="brand-tag"><span class="dot"></span>Recurrent Neural Network · Unrolled Over Time</div>
         <h1>RNN 时间步展开可视化</h1>
         <div class="sentence">
-          <span class="q">输入句子:</span>“<em>I love you, China!</em>”
+          <div class="sentence-form">
+            <span class="q">输入句子:</span>
+            <input
+              type="text"
+              class="sentence-input"
+              v-model="inputText"
+              @input="inputError = ''"
+              @keydown.enter="onInputEnter"
+              placeholder="输入任意中英文、数字、标点或 emoji…"
+              aria-label="输入句子"
+            />
+            <button type="button" class="btn btn-primary btn-sm" @click="applySentence">确认</button>
+          </div>
+          <div v-if="inputError" class="input-msg err" role="alert">{{ inputError }}</div>
+          <div v-else-if="inputNotice" class="input-msg warn">{{ inputNotice }}</div>
         </div>
       </div>
       <div class="verdict-card">
@@ -502,9 +549,11 @@
       <div class="param-grid">
         <div class="card">
           <div class="p-title">词向量 x<span class="sub">t</span> <span class="dim-tag">3 维 · 随机整数</span></div>
-          <div class="emb-row" v-for="(tk, i) in tokens" :key="i">
-            <span class="emb-token" :class="{ 'tk-punc': isPunc(tk) }">{{ tk }}</span>
-            <vec-dsp :v="x[i]" :is-int="true"></vec-dsp>
+          <div class="emb-list">
+            <div class="emb-row" v-for="(tk, i) in tokens" :key="i + '-' + tk">
+              <span class="emb-token" :class="{ 'tk-punc': isPunc(tk) }">{{ tk }}</span>
+              <vec-dsp :v="x[i]" :is-int="true"></vec-dsp>
+            </div>
           </div>
         </div>
         <div class="card">
@@ -533,28 +582,28 @@
         <span class="hint">h<span class="sub">t</span> 逐时间步向右传递;点击任意已计算节点可回顾该步完整链路</span>
       </div>
       <div class="card">
-        <div class="timeline">
+        <div class="timeline" ref="timeline">
 
           <!-- 初始状态 h0 -->
-          <div class="tl-node clickable" :class="{ on: view === 0 }" @click="goto(0)">
+          <div class="tl-node clickable" data-step="0" :class="{ on: view === 0 }" @click="goto(0)">
             <div class="tl-tag">初始状态</div>
             <div class="vec-line mono"><span class="vec-label">h₀ = </span>[<template v-for="(e, j) in vec(h0, true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
             <div class="tl-note">t = 0</div>
           </div>
 
           <!-- 每个时间步 -->
-          <template v-for="(tk, i) in tokens" :key="'t' + i">
+          <template v-for="(tk, i) in tokens" :key="'t' + i + '-' + tk">
             <div class="flow" :class="{ hot: view === i + 1 }">
-              <div class="flow-label mono">h{{ subs[i] }}</div>
+              <div class="flow-label mono">h{{ toSub(i) }}</div>
               <div class="arr"></div>
             </div>
-            <div class="tl-node" :class="{ on: view === i + 1, future: i >= maxStep, clickable: i < maxStep }"
+            <div class="tl-node" :data-step="i + 1" :class="{ on: view === i + 1, future: i >= maxStep, clickable: i < maxStep }"
                  @click="goto(i + 1)">
               <div class="tl-tag">t = {{ i + 1 }}</div>
               <div class="tl-token">{{ tk }}</div>
               <div class="vec-line mono"><span class="vec-label">x = </span>[<template v-for="(e, j) in vec(x[i], true)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</div>
               <div class="vec-line mono">
-                <span class="vec-label">h{{ subs[i + 1] }} = </span>
+                <span class="vec-label">h{{ toSub(i + 1) }} = </span>
                 <template v-if="i < maxStep">[<template v-for="(e, j) in vec(steps[i].h, false)"><span :class="e.c">{{ e.t }}</span><span v-if="j < 2">,</span></template>]</template>
                 <template v-else>[ … ]</template>
               </div>
@@ -566,10 +615,10 @@
 
           <!-- 输出 -->
           <div class="flow" :class="{ hot: done }">
-            <div class="flow-label mono">h{{ subs[total] }}</div>
+            <div class="flow-label mono">h{{ toSub(total) }}</div>
             <div class="arr"></div>
           </div>
-          <div class="tl-node" :class="{ on: done }">
+          <div class="tl-node" data-step="out" :class="{ on: done }">
             <div class="tl-tag">输出</div>
             <div v-if="done" class="badge" :class="finalPred === '积极' ? 'pos' : 'neg'">{{ finalPred }}</div>
             <div v-else class="tl-note">等待计算…</div>
@@ -769,6 +818,10 @@
 
 <script>
   /* =============== 共享工具 =============== */
+  const MAX_TOKENS = 20;
+  const DEFAULT_SENTENCE = 'I love you, China!';
+  const SUB_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
   function fmt2(v) {
     var r = Math.round(v * 100) / 100;
     return (Object.is(r, -0) ? 0 : r).toFixed(2);
@@ -776,14 +829,76 @@
   function randInt() {
     return Math.floor(Math.random() * 11) - 5; // [-5, 5] 随机整数
   }
+  // 将非负整数转换为 Unicode 下标字符（支持任意长度时间步，如 h₁₀、h₂₀）
+  function toSubscript(n) {
+    return String(n).split('').map(ch => SUB_DIGITS[ch] || ch).join('');
+  }
+  // 使用字素簇（Grapheme Cluster，保证组合 emoji 不被拆分）进行分词：
+  // 中文单字切分；连续英文字母、数字串各自成词元；标点与 emoji 单独成词元；空白仅作分隔
+  function tokenizeSentence(text) {
+    const raw = typeof text === 'string' ? text : '';
+    let graphemes;
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      const segmenter = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+      graphemes = Array.from(segmenter.segment(raw), seg => seg.segment);
+    } else {
+      graphemes = Array.from(raw);
+    }
+
+    const tokens = [];
+    let buf = '';
+    let mode = ''; // 'eng'（英文单词） | 'num'（数字串） | ''
+
+    const flush = () => {
+      if (buf) {
+        tokens.push(buf);
+        buf = '';
+        mode = '';
+      }
+    };
+
+    for (const g of graphemes) {
+      if (/^\s+$/u.test(g)) {
+        flush();
+      } else if (/^[A-Za-z]$/.test(g)) {
+        if (mode === 'eng') {
+          buf += g;
+        } else {
+          flush();
+          buf = g;
+          mode = 'eng';
+        }
+      } else if (/^[0-9]$/.test(g)) {
+        if (mode === 'num') {
+          buf += g;
+        } else {
+          flush();
+          buf = g;
+          mode = 'num';
+        }
+      } else {
+        flush();
+        tokens.push(g);
+      }
+    }
+    flush();
+    return tokens;
+  }
+  // 词向量缓存键归一化：纯英文词元按小写查找，避免大小写不同重复生成向量
+  function normalizeTokenKey(tk) {
+    return /^[A-Za-z]+$/.test(tk) ? tk.toLowerCase() : tk;
+  }
 
   /* =============== Vue 应用 =============== */
   const app = Vue.createApp({
     data() {
       return {
-        tokens: ['I', 'love', 'you', ',', 'China', '!'],
-        subs: ['₀', '₁', '₂', '₃', '₄', '₅', '₆'],
-        x: [],            // 每个词元的 3 维词向量
+        inputText: DEFAULT_SENTENCE,
+        inputError: '',
+        inputNotice: '',
+        tokens: tokenizeSentence(DEFAULT_SENTENCE),
+        tokenVectorMap: new Map(), // 会话内词向量 Map 缓存（键为归一化后的词元）
+        x: [],            // 当前句每个词元的 3 维词向量
         Wxh: [],          // 3×3
         Whh: [],          // 3×3
         bh: [],           // 3
@@ -798,14 +913,14 @@
     computed: {
       total() { return this.tokens.length; },
       maxStep() { return this.steps.length; },
-      done() { return this.maxStep === this.total; },
+      done() { return this.total > 0 && this.maxStep === this.total; },
       cur() { return this.view > 0 ? this.steps[this.view - 1] : null; },
       finalScore() { return this.done ? this.steps[this.total - 1].score : null; },
       finalPred() { return this.done ? this.steps[this.total - 1].pred : null; },
-      progressPct() { return (this.maxStep / this.total) * 100; },
+      progressPct() { return this.total ? (this.maxStep / this.total) * 100 : 0; },
       prevLabel() {
         if (!this.cur) return 'h₀';
-        return 'h' + this.subs[this.cur.t - 1];
+        return 'h' + toSubscript(this.cur.t - 1);
       },
 
       /* ---- 详细展开的显示行 ---- */
@@ -867,16 +982,84 @@
       window.removeEventListener('keydown', this.onKey);
     },
 
+    watch: {
+      // 当查看的时间步变化时，自动将隐藏状态时间轴中的对应节点滚动到可见区域
+      view(val) {
+        this.$nextTick(() => this.scrollTimelineTo(val));
+      }
+    },
+
     methods: {
-      /* ---- 初始化随机参数 ---- */
+      /* ---- 初始化随机参数（页面加载时仅执行一次） ---- */
       initModel() {
-        this.x = this.tokens.map(() => [randInt(), randInt(), randInt()]);
         this.Wxh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
         this.Whh = [0, 1, 2].map(() => [randInt(), randInt(), randInt()]);
         this.bh = [randInt(), randInt(), randInt()];
+        this.assignVectorsForTokens(this.tokens);
+      },
+
+      /* ---- 为当前词元列表查找或生成 3 维词向量（同一会话内用 Map 缓存） ---- */
+      getTokenVector(tk) {
+        const key = normalizeTokenKey(tk);
+        if (!this.tokenVectorMap.has(key)) {
+          this.tokenVectorMap.set(key, [randInt(), randInt(), randInt()]);
+        }
+        return this.tokenVectorMap.get(key).slice();
+      },
+      assignVectorsForTokens(tokens) {
+        this.x = tokens.map(tk => this.getTokenVector(tk));
+      },
+
+      /* ---- 输入提交与边界处理 ---- */
+      onInputEnter(e) {
+        // 避免中文输入法（IME，Input Method Editor）选词回车时误提交
+        if (e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        this.applySentence();
+      },
+      applySentence() {
+        const parsed = tokenizeSentence(this.inputText);
+        if (parsed.length === 0) {
+          this.inputError = '请输入至少一个有效字符（不能为空或全空白）';
+          this.inputNotice = '';
+          return;
+        }
+        this.inputError = '';
+        let nextTokens = parsed;
+        if (parsed.length > MAX_TOKENS) {
+          nextTokens = parsed.slice(0, MAX_TOKENS);
+          this.inputNotice = `词元数超出上限（最多 ${MAX_TOKENS} 个），已自动截取前 ${MAX_TOKENS} 个词元（原共 ${parsed.length} 个）`;
+        } else {
+          this.inputNotice = '';
+        }
+
+        // 先清零所有播放与步骤状态，再用新词元重新生成词向量，保证不残留上一句内容
+        this.reset();
+        this.tokens = nextTokens;
+        this.assignVectorsForTokens(nextTokens);
+        this.$nextTick(() => this.scrollTimelineTo(0));
+      },
+
+      /* ---- 时间轴自动滚动到当前步骤节点 ---- */
+      scrollTimelineTo(stepIdx) {
+        const container = this.$refs.timeline;
+        if (!container) return;
+        const reduceMotion = typeof window !== 'undefined'
+          && window.matchMedia
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const behavior = reduceMotion ? 'auto' : 'smooth';
+        if (stepIdx === 0) {
+          container.scrollTo({ left: 0, behavior });
+          return;
+        }
+        const target = container.querySelector('[data-step="' + stepIdx + '"]');
+        if (target && typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
+        }
       },
 
       /* ---- 显示格式化 ---- */
+      toSub(n) { return toSubscript(n); },
       fmt(v) { return fmt2(v); },
       pin(v) { return v < 0 ? '(' + v + ')' : String(v); },          // 整数参数
       pfl(v) { return v < 0 ? '(' + fmt2(v) + ')' : fmt2(v); },      // 浮点中间量
@@ -884,7 +1067,8 @@
       vec(v, isInt) {
         return v.map(n => ({ t: isInt ? String(n) : fmt2(n), c: this.vclass(n) }));
       },
-      isPunc(tk) { return !/[A-Za-z0-9]/.test(tk); },
+      // 仅标点、符号与 emoji 使用标点强调色，中文汉字与英文、数字保持词元主色
+      isPunc(tk) { return !/[A-Za-z0-9\p{Script=Han}]/u.test(tk); },
 
       /* ---- 单步计算 ---- */
       computeStep(t) {
