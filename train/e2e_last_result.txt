@@ -1,8 +1,8 @@
-local server: http://127.0.0.1:56023/index.html
+local server: http://127.0.0.1:57831/index.html
 
 === 1. 初始加载 / model.json 接入 ===
 {"ready":true,"tokens":"[\"I\",\"love\",\"you\",\",\",\"China\",\"!\"]","total":6,"maxStep":0,"timelineNodes":8,"prog":"时间步 0 / 6","oov":"[false,false,false,false,false,false]","oovNoteCount":0,"embRows":6}
-META TEXT: 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集 · 测试集准确率：82.7%（多数类基线 53.8%） · 模型规模：15,024 个参数。模型很小,对反讽、否定、长句等情况可能出错。
+META TEXT: 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集 · 测试集准确率：84.2%（多数类基线 53.8%） · 模型规模：15,024 个参数。模型很小,对反讽、否定、长句等情况可能出错。
 PASS  model.json 已加载成功，无加载错误
 PASS  默认输入值为 "I love you, China!"
 PASS  默认分词为 I/love/you/,/China/!
@@ -13,40 +13,41 @@ PASS  页面不再出现“随机”旧文案
 PASS  默认句子的 6 个词都在词表中（无 OOV 标注）  — [false,false,false,false,false,false]
 PASS  词向量表按当前 6 个 token 渲染  — 6
 PASS  模型参数数值为 2 位小数
-PASS  测试集准确率展示正确  — 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集 · 测试集准确率：82.7%（多数类基线 53.8%） · 模型规模：15,024 个参数。模型很小,对反讽、否定、长句等情况可能出错。
+PASS  测试集准确率展示正确  — 训练数据：SST-2（英文）+ ChnSentiCorp（中文）公开情感数据集 · 测试集准确率：84.2%（多数类基线 53.8%） · 模型规模：15,024 个参数。模型很小,对反讽、否定、长句等情况可能出错。
 PASS  展示数据来源 / 参数量 / 免责声明
 PASS  页面级 window error 为 0  — []
 
 === 2. 默认句子逐步点击渲染 ===
-default step result: {"seq":[{"maxStep":1,"view":1},{"maxStep":2,"view":2},{"maxStep":3,"view":3},{"maxStep":4,"view":4},{"maxStep":5,"view":5},{"maxStep":6,"view":6}],"finalScore":2.7233782850737196,"finalPred":"积极","done":true,"verdictText":"😀 积极","prog":"时间步 6 / 6","bodyText":true,"doneDisable":true}
+default step result: {"seq":[{"maxStep":1,"view":1},{"maxStep":2,"view":2},{"maxStep":3,"view":3},{"maxStep":4,"view":4},{"maxStep":5,"view":5},{"maxStep":6,"view":6}],"finalScore":2.633091832281008,"finalPred":"积极","done":true,"verdictText":"😀 积极","prog":"时间步 6 / 6","bodyText":true,"doneDisable":true}
 PASS  6 步点击后 maxStep=6 且 done
-PASS  默认句最终分数 2.72 / 积极
-PASS  DOM 显示 score = 2.72
+PASS  默认句最终分数 2.63 / 积极
+PASS  DOM 显示 score = 2.63
 PASS  完成后下一步按钮禁用
 PASS  点击节点回顾: view=3 显示 t=3 的 token  — {"view":3,"t":3,"token":"you"}
 PASS  独立复算 t=3 的 u/v/z/h/score 一致 (maxDiff 0.00e+0)
 PASS  详细展开面板有数值行
-PASS  独立复算 t=1 的数值一致 (maxDiff 1.39e-17)
+PASS  独立复算 t=1 的数值一致 (maxDiff 0.00e+0)
 
 === 3. 8 个指定句子（页面中实际运行） ===
-  "I love you, China!" -> tokens=["I","love","you",",","China","!"] score=2.72 积极
-  "This movie is great!" -> tokens=["This","movie","is","great","!"] score=2.09 积极
-  "This is terrible." -> tokens=["This","is","terrible","."] score=-2.24 消极
-  "I do not like it." -> tokens=["I","do","not","like","it","."] score=-2.31 消极
-  "我今天很开心" -> tokens=["我","今","天","很","开","心"] score=-0.04 消极
-  "这个产品太差了" -> tokens=["这","个","产","品","太","差","了"] score=-2.72 消极
-  "服务很好,下次还会来" -> tokens=["服","务","很","好",",","下","次","还","会","来"] score=2.53 积极
-  "一点都不好用。" -> tokens=["一","点","都","不","好","用","。"] score=-1.64 消极
+  "I love you, China!" -> tokens=["I","love","you",",","China","!"] score=2.63 积极
+  "This movie is great!" -> tokens=["This","movie","is","great","!"] score=1.99 积极
+  "This is terrible." -> tokens=["This","is","terrible","."] score=-2.35 消极
+  "I do not like it." -> tokens=["I","do","not","like","it","."] score=-2.22 消极
+  "我今天很开心" -> tokens=["我","今","天","很","开","心"] score=2.50 积极
+  "这个产品太差了" -> tokens=["这","个","产","品","太","差","了"] score=-2.52 消极
+  "服务很好,下次还会来" -> tokens=["服","务","很","好",",","下","次","还","会","来"] score=2.67 积极
+  "一点都不好用。" -> tokens=["一","点","都","不","好","用","。"] score=-1.68 消极
 PASS  8 句都完成时间步（done）并给出最终分数
 PASS  8 句的 token 数与页面 total 一致
 PASS  8 句的显示预测与 score 符号一致
-PASS  8 句中 "我今天很开心" 预测为错误(消极)，如实记录  — score -0.04
+PASS  8 句预测与离线导出的 prediction 一致
+PASS  8 句实测与人工标签一致（8/8）  — 积极,积极,消极,消极,积极,消极,积极,消极
 
 === 4. 重复词 / 大小写归一 / 跨句向量复用 ===
 PASS  "I love love you" 切分为 4 个 token  — ["I","love","love","you"]
-PASS  两个 love 的词向量完全相等  — [-0.26,0.32,0.36]
-PASS  切换句子再切回，同一 token 词向量不变  — [[-0.19,-0.02,0.08],[-0.26,0.32,0.36],[-0.26,0.32,0.36],[0.04,0.31,-0.06]]
-PASS  "Love" 与 "love" 使用同一词向量  — [[-0.26,0.32,0.36]]
+PASS  两个 love 的词向量完全相等  — [-0.36,0.39,0.4]
+PASS  切换句子再切回，同一 token 词向量不变  — [[-0.13,0,0.05],[-0.36,0.39,0.4],[-0.36,0.39,0.4],[-0.14,0.21,0.13]]
+PASS  "Love" 与 "love" 使用同一词向量  — [[-0.36,0.39,0.4]]
 PASS  OOV 词使用 <UNK> 词向量并显示提示  — 未登录词,使用 <UNK> 向量
 
 === 5. 切换句子清零状态、停止自动播放 ===
@@ -73,17 +74,17 @@ PASS  刷新后回到默认句子且 maxStep=0
 PASS  空输入给出提示且不改变当前结果
 PASS  全空白输入同样给出提示
 
-=== 8. 超过 20 token 的长句 ===
+=== 8. 超过 60 token 的长句 ===
 long-test visibility: visible
-{"n":20,"notice":"词元数超出上限（最多 20 个），已自动截取前 20 个词元（原共 22 个）","scroll":{"sw":4667,"cw":1094,"overflow":"auto"},"vis":{"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":2615,"text":"T = 14 n x = [0.61,-0.37,-0.24]"},"pageOverflow":false,"visibility":"visible"}
-PASS  22 token 截断为 20 并提示  — 词元数超出上限（最多 20 个），已自动截取前 20 个词元（原共 22 个）
-PASS  词向量表与时间轴节点随 20 token 更新  — 20/22
-PASS  隐藏状态时间轴可横向滚动 (scrollWidth>clientWidth)  — {"sw":4667,"cw":1094,"overflow":"auto"}
+{"n":60,"notice":"词元数超出上限（最多 60 个），已自动截取前 60 个词元（原共 62 个）","scroll":{"sw":13358,"cw":1094,"overflow":"auto"},"vis":{"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8631.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"},"pageOverflow":false,"visibility":"visible"}
+PASS  62 token 截断为 60 并提示  — 词元数超出上限（最多 60 个），已自动截取前 60 个词元（原共 62 个）
+PASS  词向量表与时间轴节点随 60 token 更新  — 60/62
+PASS  隐藏状态时间轴可横向滚动 (scrollWidth>clientWidth)  — {"sw":13358,"cw":1094,"overflow":"auto"}
 PASS  整页没有横向溢出
-PASS  20 个时间步节点互不重叠  — overlaps=0
-PASS  第 14 步节点自动滚入可见区域  — {"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":2615,"text":"T = 14 n x = [0.61,-0.37,-0.24]"}
-reset phase: {"maxStep":0,"view":0,"scrollLeft":1,"visibility":"visible"}
-PASS  重置后时间轴滚动回最左（t=0）  — {"maxStep":0,"view":0,"scrollLeft":1,"visibility":"visible"}
+PASS  60 个时间步节点互不重叠  — overlaps=0
+PASS  第 40 步节点自动滚入可见区域  — {"left":true,"right":true,"top":true,"bottom":true,"scrollLeft":8631.5,"text":"T = 40 n x = [0.48,-0.37,-0.26]"}
+reset phase: {"maxStep":0,"view":0,"scrollLeft":0,"visibility":"visible"}
+PASS  重置后时间轴滚动回最左（t=0）  — {"maxStep":0,"view":0,"scrollLeft":0,"visibility":"visible"}
 
 === 9. model.json 读取失败时的提示（不白屏） ===
 {"ready":false,"error":"Failed to fetch","loading":false,"statusText":"模型加载失败：Failed to fetch 重试\n请确认 model.json 与 index.html 位于同一目录，并通过本地 HTTP 服务（如 python3 -m http.server）访问页面。","hasErrClass":true,"bodyLen":198,"hasHeader":"RNN 时间步展开可视化"}
@@ -99,5 +100,5 @@ window errors: []
 PASS  正常操作全程控制台无 error/warning  — []
 PASS  全程无未捕获异常  — []
 
-SUMMARY: 58/58 checks passed; failures=0
+SUMMARY: 59/59 checks passed; failures=0
 EXIT=0

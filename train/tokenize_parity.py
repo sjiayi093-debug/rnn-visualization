@@ -56,9 +56,10 @@ def load_dataset_sentences(limit_per_file: int | None) -> list[str]:
     if not data_dir.exists():
         return []
     texts: list[str] = []
+    text_cols = ("sentence", "text", "review")
     for path in sorted(data_dir.glob("*.parquet")):
         df = pd.read_parquet(path)
-        col = "sentence" if "sentence" in df.columns else "text"
+        col = next(c for c in text_cols if c in df.columns)
         series = df[col].astype(str)
         if limit_per_file is not None and len(series) > limit_per_file:
             series = series.sample(limit_per_file, random_state=20261218)
