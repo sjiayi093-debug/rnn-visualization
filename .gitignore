@@ -8,3 +8,7 @@ id_ed25519
 node_modules/
 .venv/
 __pycache__/
+
+# 离线训练数据与实验产物（可通过 train/ 脚本重新生成，不提交）
+train/data/
+train/runs/
