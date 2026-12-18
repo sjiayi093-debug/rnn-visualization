@@ -182,6 +182,7 @@ async function main() {
       timelineNodes:document.querySelectorAll('.tl-node').length,
       prog:pick('.prog-text'),
       metaText:pick('.model-meta'), bodyHasRandom:document.body.innerText.includes('随机'),
+      formulaGuide:pick('.formula-guide'), transferWhy:pick('.transfer-why'),
       oov:JSON.stringify(p.xOOV), oovNoteCount:document.querySelectorAll('.oov-note').length,
       meta: p.modelMeta, weightsJson: JSON.stringify({Wxh:p.Wxh, Whh:p.Whh, bh:p.bh}),
       pageErrors:window.__pageErrors||[],
@@ -200,6 +201,8 @@ async function main() {
   check('时间轴节点数 8（h0 + 6 步 + 输出）', init.timelineNodes === 8, String(init.timelineNodes));
   check('进度文字为 时间步 0 / 6', init.prog.trim() === '时间步 0 / 6', init.prog);
   check('页面不再出现“随机”旧文案', init.bodyHasRandom === false);
+  check('P0: 公式符号说明可见（先认符号 / Wxh / Whh / bh）', init.formulaGuide.includes('先认符号') && init.formulaGuide.includes('Wxh') && init.formulaGuide.includes('Whh') && init.formulaGuide.includes('bh'));
+  check('P0: 隐藏状态传递的“为什么”说明可见', init.transferWhy.includes('为什么还要上一步的 h') && init.transferWhy.includes('Whh'));
   check('默认句子的 6 个词都在词表中（无 OOV 标注）', init.oovNoteCount === 0 && init.oov === JSON.stringify([false,false,false,false,false,false]), init.oov);
   check('词向量表按当前 6 个 token 渲染', init.embRows === 6, String(init.embRows));
   check('模型参数数值为 2 位小数', [...Wxh.flat(), ...Whh.flat(), ...bh].every(n => Math.abs(n*100 - Math.round(n*100)) < 1e-7));
@@ -229,7 +232,9 @@ async function main() {
     const p=${P}; const cur=p.cur;
     const detail=document.querySelector('.fblock')?.innerText.slice(0,400)||'';
     return {view:p.view, curJson:cur?JSON.stringify(cur):null,
-      uRows: p.uRows.map(r=>r.res), detail };} )()`);
+      uRows: p.uRows.map(r=>r.res), detail,
+      transferText: document.querySelector('.transfer-live')?.innerText || '',
+      flowSub: document.querySelector('.flow-sub')?.innerText || '' };} )()`);
   const cur3 = JSON.parse(review.curJson);
   // 在 Node 中对返回的 x/prev 做独立计算：
   const prev = JSON.parse(await page.ev(`JSON.stringify(${P}.steps[1].h)`));
@@ -247,12 +252,16 @@ async function main() {
   check('点击节点回顾: view=3 显示 t=3 的 token', review.view===3 && cur3.t===3, JSON.stringify({view:review.view,t:cur3.t,token:cur3.token}));
   check('独立复算 t=3 的 u/v/z/h/score 一致 (maxDiff ' + maxDiff.toExponential(2) + ')', maxDiff < 1e-9);
   check('详细展开面板有数值行', /u\[0\]/.test(review.detail));
+  check('P0: 当前步的动态传递说明出现（上一步 h₂ → v → h₃）', review.transferText.includes('上一步的 h₂') && review.transferText.includes('v ='), review.transferText.slice(0,120));
+  check('P0: 时间轴当前箭头标出“传给 t = 3”', /传给\s*t\s*=\s*3/.test(review.flowSub), review.flowSub);
   // 复算 t=1 也核对一下
   const step1 = JSON.parse(await page.ev(`JSON.stringify(${P}.steps[0])`));
   const expect1 = fwd1(step1.x, [0,0,0]);
   let md1=0; for (const k of ['u','v','z','h']) for (let i=0;i<3;i++) md1=Math.max(md1, Math.abs(expect1[k][i]-step1[k][i]));
   md1=Math.max(md1, Math.abs(expect1.score-step1.score));
   check('独立复算 t=1 的数值一致 (maxDiff ' + md1.toExponential(2) + ')', md1 < 1e-9);
+  const step1Transfer = await page.ev(`(async()=>{ document.querySelector('.tl-node[data-step="1"]').click(); await Vue.nextTick(); return document.querySelector('.transfer-live')?.innerText || ''; })()`);
+  check('P0: t=1 的说明解释 h₀ 全零（无上一步）', step1Transfer.includes('第 1 步还没有上一步') && step1Transfer.includes('h₀') && step1Transfer.includes('0.00'), step1Transfer.slice(0,120));
 
   console.log('\n=== 3. 8 个指定句子（页面中实际运行） ===');
   const sentences = [
