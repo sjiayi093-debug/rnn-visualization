@@ -181,8 +181,9 @@ score = h0 + h1 + h2,  score ≥ 0 → 积极，否则 → 消极
 
 🧑‍💼 面试 / 作品集材料
 
-一页项目案例、5 分钟演示脚本、高频追问和可直接执行的 15 分钟用户测试方案见
-[interview/README.md](interview/README.md)。（用户测试目前尚未执行。）
+一页项目案例、5 分钟演示脚本、高频追问、15 分钟用户测试方案和 **5 位用户的非正式反馈**见
+[interview/README.md](interview/README.md) 与 [interview/用户测试结果.md](interview/用户测试结果.md)。
+（5 人小样本、非随机、未做前后测，不能当作统计结论。）
 
 ⸻
 
