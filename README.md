@@ -198,9 +198,3 @@ score = h0 + h1 + h2,  score ≥ 0 → 积极，否则 → 消极
 一页纸项目案例、用户测试结果、**5 位用户 v1→v2 复测**与原始数据见
 [interview/README.md](interview/README.md) 与 [interview/用户测试结果.md](interview/用户测试结果.md)。
 （5 人小样本、非随机、未做前后测，不能当作统计结论。）
-
-⸻
-
-Project: RNN Visualization
-Repository: https://github.com/sjiayi093-debug/rnn-visualization
-Live Demo: https://sjiayi093-debug.github.io/rnn-visualization/
