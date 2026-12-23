@@ -14,6 +14,15 @@ It helps learners see how an RNN works: input vectors, how the hidden state is p
 - **Acceptance and quality:** 64 end-to-end checks in Chrome, a Python/JS tokenizer comparison test, and results reported on a fixed test set never used for tuning.
 - **User validation loop:** 5 users tested v1 and v2; "I can't follow the formula" became a P0 redesign, then was retested.
 
+## At a glance (STAR)
+
+| | |
+| --- | --- |
+| **Situation** | Beginners see one RNN formula and struggle to connect it with "sentence in, class out". |
+| **Task** | Let people without an algorithm background follow every step and check it by hand. I owned product definition, acceptance criteria and trade-offs. |
+| **Action** | Kept 3 dimensions; trained real parameters offline; added symbol and state-passing explanations; revised after two rounds of testing. |
+| **Result** | First 5 users: solo completion rose from 60% to 100%; test accuracy 84.21%. Second group rated understanding 3.2/5; tables are now folded, not yet retested. |
+
 ## Users and pain point
 
 **For:** AI product managers, students and non-algorithm colleagues who are new to RNNs.
