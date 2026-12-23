@@ -14,6 +14,21 @@ It helps learners see how an RNN works: input vectors, how the hidden state is p
 - **Acceptance and quality:** 64 end-to-end checks in Chrome, a Python/JS tokenizer comparison test, and results reported on a fixed test set never used for tuning.
 - **User validation loop:** 5 users tested v1 and v2; "I can't follow the formula" became a P0 redesign, then was retested.
 
+## Users and pain point
+
+**For:** AI product managers, students and non-algorithm colleagues who are new to RNNs.
+
+**Pain:** textbooks give one line, `h_t = tanh(Wxh·x_t + Whh·h_{t-1} + bh)`, which is hard to connect with "sentence → hidden state → positive/negative". The goal is understanding, not top accuracy.
+
+## Design trade-offs
+
+| Trade-off | Choice | Why | Cost |
+| --- | --- | --- | --- |
+| Hidden size | Stay at 3 | 3×3 matrices can be shown and computed by hand | Small capacity |
+| Token limit | 20 → 60 | Chinese sentences are often long | Long ones are still cut |
+| Parameters | Random → trained offline | Random values make the result meaningless | Only a tiny model |
+| Precision | Round to 2 decimals, then re-test | Shown numbers must be the ones used | Accuracy 84.64% → 84.21% |
+
 ![RNN unrolled over time](assets/preview.png)
 
 ## 🌐 Live demo
@@ -155,6 +170,34 @@ python3 train/train.py --vocab-size 5000 --data-tag noweibo --seeds 41 42 43 44 
 ## 🎯 Goal
 
 Turn the abstract calculations of an RNN into something visible, hands-on and easy to understand.
+
+## Results: user testing
+
+2026-12-18, 5 people, the same group before and after the redesign. Recorded by hand, no pre/post test or blind test; not a statistical conclusion.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Finished the task alone | 60% | 100% |
+| Could explain h at one step | 40% | 80% |
+| Could explain how the hidden state is passed on | 60% | 100% |
+| Self-rated understanding (of 5) | 3.6 | 4.6 |
+
+> "I can clearly see how the previous hidden state takes part in the current calculation." (U03, translated)
+
+> "I finally understand why the previous hidden state is needed… but explaining the math on my own is still a bit hard." (U04, translated)
+
+## Failure cases
+
+1. **Version 1 was fun but not understood.** Only 60% finished alone, below the threshold set in advance; people were stuck on the letters in the formula and on why the previous h is needed. After adding symbol and state-passing explanations, the retest passed.
+2. **A 20-token limit cut much of the Chinese input.** At 60, more than half of the Chinese review samples are still cut, so this is only partly solved.
+3. **More data did not help.** Adding about 117,000 Weibo rows did not beat the original on validation, so it was left out.
+
+## What I did and what AI did
+
+- **Me:** product definition, acceptance criteria and key trade-offs, e.g. keeping 3 dimensions for hand calculation and keeping the test set out of tuning.
+- **AI coding agent:** helped write code and run experiments.
+
+**Short PRD and notes (Chinese):** [interview/01-项目案例.md](interview/01-项目案例.md)
 
 ## 📚 Case study and user testing
 
