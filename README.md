@@ -1,3 +1,5 @@
+**中文** | [English](README.en.md)
+
 RNN Visualization
 
 Recurrent Neural Network · Unrolled Over Time
