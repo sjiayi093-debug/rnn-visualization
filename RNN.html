@@ -184,6 +184,11 @@
   }
   .sec-head .hint { font-size: 12.5px; color: var(--dimmer); }
 
+  /* ---------- 折叠块 ---------- */
+  .fold { margin: 4px 0 12px; }
+  .fold > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 10px 2px; }
+  .fold[open] > summary { margin-bottom: 8px; }
+
   /* ---------- model params ---------- */
   .param-grid {
     display: grid; gap: 14px;
@@ -622,6 +627,8 @@
         </div>
         <div class="fg-line">一句话读法：<span class="mono">u = Wxh·x<span class="sub">t</span></span>（看当前词）→ <span class="mono">v = Whh·h<span class="sub">t-1</span></span>（带上一步记忆）→ <span class="mono">z = u + v + bh</span> → <span class="mono">h<span class="sub">t</span> = tanh(z)</span> → 把 h<span class="sub">t</span> 交给下一步。</div>
       </div>
+      <details class="fold">
+      <summary>查看参数表：词向量与权重矩阵</summary>
       <div class="param-grid">
         <div class="card">
           <div class="p-title">词向量 x<span class="sub">t</span> <span class="dim-tag">3 维 · 训练得到</span></div>
@@ -642,6 +649,7 @@
           </div>
         </div>
       </div>
+      </details>
       <div class="note">
         <b>模型公式:</b>
         <span class="mono">h<span class="sub">t</span> = tanh( Wxh·x<span class="sub">t</span> + Whh·h<span class="sub">t-1</span> + bh )</span>,
@@ -791,6 +799,9 @@
         <span class="hint" v-else>开始计算后,此处将逐项展开每一步的矩阵乘法</span>
       </div>
 
+      <details class="fold">
+      <summary>展开逐项矩阵计算</summary>
+
       <div v-if="cur" class="card" :key="'detail' + view">
 
         <!-- ① 输入变换 -->
@@ -877,6 +888,7 @@
         <div class="big-f">u = Wxh·x<span class="sub">t</span> &nbsp;→&nbsp; v = Whh·h<span class="sub">t-1</span> &nbsp;→&nbsp; z = u+v+bh &nbsp;→&nbsp; h<span class="sub">t</span> = tanh(z) &nbsp;→&nbsp; score = Σh<span class="sub">t</span></div>
         <p>每一步的矩阵乘法、逐元素加法与 tanh 展开都会显示在这里。</p>
       </div>
+      </details>
     </section>
 
     </template>

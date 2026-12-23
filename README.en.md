@@ -186,6 +186,22 @@ Turn the abstract calculations of an RNN into something visible, hands-on and ea
 
 > "I finally understand why the previous hidden state is needed… but explaining the math on my own is still a bit hard." (U04, translated)
 
+### Second round: 5 other people (not only ML learners)
+
+5 real users: a student who shops online often, an office worker who cooks, a person not used to digital products, an operations worker and a person with design and technical background. This tested the version before folding the parameter table; no retest yet.
+
+| Measure | Result |
+| --- | --- |
+| Ran a new sentence | alone 3, with a hint 2 |
+| Explained h at step 3 | yes 1, partly 3, no 1 |
+| Explained how h is passed on | yes 2, vague 3 |
+| Self-rated understanding (of 5) | average 3.2 |
+| Recommend (0–10) | average 7.4 |
+
+Much lower than the first group: it is still hard without background. The main block was too many matrices and formulas at once; the most useful parts were step-by-step play and "why the previous h is needed".
+
+**Changed as a result:** the parameter table and the full matrix calculation are folded by default.
+
 ## Failure cases
 
 1. **Version 1 was fun but not understood.** Only 60% finished alone, below the threshold set in advance; people were stuck on the letters in the formula and on why the previous h is needed. After adding symbol and state-passing explanations, the retest passed.
